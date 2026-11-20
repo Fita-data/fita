@@ -9,6 +9,7 @@ Goal: run end to end on real sized data for one domain and reach at least 92% pr
 ### Foundations
 - [x] Cargo workspace with `fita-core`, `fita-config`, `fita-connect`, `fita-normalize`, `fita-match`, `fita-survive`, `fita-store`, `fita-engine`, `fita-cli`
 - [ ] CI with fmt, clippy, tests and cargo-deny
+- [ ] Replace `chrono` with `jiff` or `time` (RUSTSEC-2026-0543, ignored in `deny.toml` until then)
 - [ ] ADRs 0001 to 0005
 - [ ] PostgreSQL schema and sqlx migrations, temporal tables with exclusion constraints
 - [x] In-memory store implementing the storage traits, for tests

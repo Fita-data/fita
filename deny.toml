@@ -18,6 +18,12 @@ multiple-versions = "warn"
 
 [advisories]
 yanked = "deny"
+ignore = [
+  # chrono is marked unmaintained and there is no safe upgrade. Fita only
+  # uses it for dates in config and records. Moving to jiff or time is on
+  # the roadmap; until then this advisory is accepted on purpose.
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; migration to jiff or time planned" },
+]
 
 [sources]
 unknown-registry = "deny"
