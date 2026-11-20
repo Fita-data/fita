@@ -2,7 +2,7 @@ domain: customers
 version: 1
 rules:
   - name: same_tax_id
-    when: [equal(tax_id)]
+    when: [equal(tax_id), valid(tax_id)]
     confidence: 1.0
   - name: same_email
     when: [equal(email)]

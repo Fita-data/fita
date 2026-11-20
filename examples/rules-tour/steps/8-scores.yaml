@@ -1,0 +1,21 @@
+# Step 8: a similar name in the same city joins records with typos, only in
+# cities we trust, and never_merge still keeps valid, different tax ids apart.
+domain: suppliers
+rules:
+  - name: same_tax_id
+    when: [equal(tax_id), valid(tax_id)]
+  - name: same_email
+    when: [equal(email)]
+    confidence: 0.8
+  - name: similar_name_same_city
+    when:
+      - prefix(name, 4)
+      - similarity(name) >= 0.9
+      - equal(city)
+      - in_list(city, Madrid, Sevilla, Zaragoza)
+    confidence: 0.7
+  - name: different_tax_id
+    when: [different(tax_id), valid(tax_id)]
+    action: never_merge
+survivorship:
+  city: [most_frequent]

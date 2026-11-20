@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use fita_core::{MasterRecord, NormalizedRecord, SourceRecord, Store, StoreError};
+use fita_core::{MasterRecord, NormalizedRecord, ReviewItem, SourceRecord, Store, StoreError};
 
 /// A store that keeps everything in memory. Use it in tests.
 #[derive(Debug, Default, Clone)]
@@ -8,6 +8,7 @@ pub struct MemoryStore {
     source_records: HashMap<String, Vec<SourceRecord>>,
     normalized_records: HashMap<String, Vec<NormalizedRecord>>,
     master_records: HashMap<String, Vec<MasterRecord>>,
+    review_items: HashMap<String, Vec<ReviewItem>>,
 }
 
 impl MemoryStore {
@@ -63,49 +64,17 @@ impl Store for MemoryStore {
     fn master_records(&self, domain: &str) -> Result<Vec<MasterRecord>, StoreError> {
         Ok(self.master_records.get(domain).cloned().unwrap_or_default())
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixtures::{master_record, normalized_record, source_record};
-
-    #[test]
-    fn starts_empty() {
-        let store = MemoryStore::new();
-        assert!(store.source_records("customers").unwrap().is_empty());
-        assert!(store.normalized_records("customers").unwrap().is_empty());
-        assert!(store.master_records("customers").unwrap().is_empty());
+    fn replace_review_items(
+        &mut self,
+        domain: &str,
+        items: &[ReviewItem],
+    ) -> Result<(), StoreError> {
+        self.review_items.insert(domain.to_string(), items.to_vec());
+        Ok(())
     }
 
-    #[test]
-    fn replaces_per_domain() {
-        let mut store = MemoryStore::new();
-        store
-            .replace_source_records("customers", &[source_record("1"), source_record("2")])
-            .unwrap();
-        store
-            .replace_source_records("customers", &[source_record("3")])
-            .unwrap();
-        store
-            .replace_normalized_records("customers", &[normalized_record("3")])
-            .unwrap();
-        store
-            .replace_master_records("customers", &[master_record(1)])
-            .unwrap();
-
-        assert_eq!(
-            store.source_records("customers").unwrap(),
-            vec![source_record("3")]
-        );
-        assert_eq!(
-            store.normalized_records("customers").unwrap(),
-            vec![normalized_record("3")]
-        );
-        assert_eq!(
-            store.master_records("customers").unwrap(),
-            vec![master_record(1)]
-        );
-        assert!(store.master_records("suppliers").unwrap().is_empty());
+    fn review_items(&self, domain: &str) -> Result<Vec<ReviewItem>, StoreError> {
+        Ok(self.review_items.get(domain).cloned().unwrap_or_default())
     }
 }

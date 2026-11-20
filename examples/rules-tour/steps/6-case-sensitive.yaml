@@ -1,0 +1,17 @@
+# Step 6: the rules of step 5, with city compared with its case, as set in
+# steps/domains/6-case-sensitive.yaml. MADRID is no longer Madrid.
+domain: suppliers
+rules:
+  - name: same_tax_id
+    when: [equal(tax_id), valid(tax_id)]
+  - name: same_email
+    when: [equal(email)]
+    confidence: 0.8
+  - name: same_name_start_and_city
+    when: [prefix(name, 18), equal(city)]
+    confidence: 0.7
+  - name: different_tax_id
+    when: [different(tax_id), valid(tax_id)]
+    action: never_merge
+survivorship:
+  city: [most_frequent]

@@ -11,12 +11,24 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
+# fita uses fita-pack by path (../fita-packs), so every job checks out
+# both repositories side by side and runs inside fita/.
+defaults:
+  run:
+    working-directory: fita
+
 jobs:
   fmt:
     name: fmt
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: fita
+      - uses: actions/checkout@v4
+        with:
+          repository: Fita-data/fita-packs
+          path: fita-packs
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -27,10 +39,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: fita
+      - uses: actions/checkout@v4
+        with:
+          repository: Fita-data/fita-packs
+          path: fita-packs
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fita
       - run: cargo clippy --workspace --all-targets -- -D warnings
 
   test:
@@ -38,8 +58,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: fita
+      - uses: actions/checkout@v4
+        with:
+          repository: Fita-data/fita-packs
+          path: fita-packs
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fita
       - run: cargo test --workspace
 
   deny:
@@ -47,6 +75,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: fita
+      - uses: actions/checkout@v4
+        with:
+          repository: Fita-data/fita-packs
+          path: fita-packs
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
+          manifest-path: fita/Cargo.toml
           command: check

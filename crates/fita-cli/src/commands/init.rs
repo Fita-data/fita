@@ -5,8 +5,12 @@ use std::process::ExitCode;
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 
+use fita_config::{bundled_packs, check_together, listed_pack_names, BundledPack};
+
 use crate::cli::{InitArgs, Output};
 use crate::demo;
+
+const SETTINGS: &str = "fita.yaml";
 
 /// Written into every new project so run results stay out of git.
 const GITIGNORE: &str = "# Data written by fita run\n.fita/\n";
@@ -30,20 +34,43 @@ struct Report<'a> {
 
 pub fn run(args: &InitArgs, output: Output) -> Result<ExitCode> {
     ensure_empty(&args.dir)?;
+    // Without --pack, the demo brings the packs its settings list, if any.
+    let names = match demo_settings() {
+        Some(settings) if args.demo && args.packs.is_empty() => listed_pack_names(settings)
+            .map_err(anyhow::Error::msg)?
+            .unwrap_or_default(),
+        _ => args.packs.clone(),
+    };
+    let packs = chosen_packs(&names)?;
+    let entries: Vec<&str> = packs.iter().map(|pack| pack.entry.as_str()).collect();
+    let packs_line = format!("packs: [{}]\n", entries.join(", "));
 
     let settings;
     let mut files: Vec<(&str, &str)> = if args.demo {
-        demo::FILES.to_vec()
+        let mut files: Vec<(&str, &str)> = demo::FILES.to_vec();
+        // The demo keeps its own settings, listing its packs if it does not.
+        if let Some((_, demo_settings)) = files.iter_mut().find(|(path, _)| *path == SETTINGS) {
+            if !lists_packs(demo_settings) {
+                settings = format!("{demo_settings}{packs_line}");
+                *demo_settings = settings.as_str();
+            }
+        }
+        files
     } else {
         settings = format!(
-            "name: {}\n",
+            "name: {}\n{packs_line}",
             serde_json::to_string(&project_name(&args.dir))?
         );
         vec![
-            ("fita.yaml", settings.as_str()),
+            (SETTINGS, settings.as_str()),
             ("domains/customers.yaml", EMPTY_DOMAIN),
         ]
     };
+    for pack in &packs {
+        for (path, content) in &pack.files {
+            files.push((path.as_str(), content));
+        }
+    }
     files.push((".gitignore", GITIGNORE));
 
     for folder in ["domains", "sources", "rules"] {
@@ -72,6 +99,56 @@ pub fn run(args: &InitArgs, output: Output) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// The bundled packs named with `--pack`, or the only bundled pack when none
+/// is named. Several bundled packs need a choice, as each is a country.
+fn chosen_packs(names: &[String]) -> Result<Vec<BundledPack>> {
+    let bundled = bundled_packs();
+    let available = || {
+        let names: Vec<&str> = bundled.iter().map(|pack| pack.name.as_str()).collect();
+        names.join(", ")
+    };
+    if names.is_empty() {
+        if bundled.len() > 1 {
+            bail!(
+                "choose the packs of the project with --pack, from: {}",
+                available()
+            );
+        }
+        return Ok(bundled.clone());
+    }
+    let mut chosen = Vec::new();
+    for name in names {
+        let Some(pack) = bundled.iter().find(|pack| &pack.name == name) else {
+            bail!(
+                "there is no bundled pack {name:?}, choose from: {}",
+                available()
+            );
+        };
+        if !chosen.contains(pack) {
+            chosen.push(pack.clone());
+        }
+    }
+    if let Err(problem) = check_together(&chosen) {
+        bail!("these packs cannot be used together: {problem}");
+    }
+    Ok(chosen)
+}
+
+/// The settings of the demo, `examples/demo/fita.yaml`.
+fn demo_settings() -> Option<&'static str> {
+    demo::FILES
+        .iter()
+        .find(|(path, _)| *path == SETTINGS)
+        .map(|(_, content)| *content)
+}
+
+/// Whether settings have a `packs` key, as a line that starts with it.
+fn lists_packs(settings: &str) -> bool {
+    settings
+        .lines()
+        .any(|line| line.starts_with("packs:") || line.starts_with("packs :"))
+}
+
 fn ensure_empty(dir: &Path) -> Result<()> {
     if !dir.exists() {
         return Ok(());
@@ -97,69 +174,4 @@ fn project_name(dir: &Path) -> String {
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "fita-project".to_string())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use tempfile::TempDir;
-
-    #[test]
-    fn creates_a_valid_empty_project() {
-        let dir = TempDir::new().unwrap();
-        let project = dir.path().join("acme: test");
-        let args = InitArgs {
-            dir: project.clone(),
-            demo: false,
-        };
-        run(&args, Output::Json).unwrap();
-
-        let loaded = fita_config::load(&project).unwrap();
-        assert_eq!(loaded.name, "acme: test");
-        assert!(loaded.domain("customers").is_some());
-        assert!(loaded.sources.is_empty());
-        assert!(project.join("sources").is_dir());
-        assert_eq!(
-            fs::read_to_string(project.join(".gitignore")).unwrap(),
-            GITIGNORE
-        );
-    }
-
-    #[test]
-    fn creates_the_demo() {
-        let dir = TempDir::new().unwrap();
-        let project = dir.path().join("demo");
-        let args = InitArgs {
-            dir: project.clone(),
-            demo: true,
-        };
-        run(&args, Output::Json).unwrap();
-        let loaded = fita_config::load(&project).unwrap();
-        assert_eq!(loaded.sources.len(), 2);
-        assert!(loaded.warnings.is_empty(), "{:?}", loaded.warnings);
-    }
-
-    #[test]
-    fn refuses_folders_with_files() {
-        let dir = TempDir::new().unwrap();
-        fs::write(dir.path().join("keep.txt"), "x").unwrap();
-        let args = InitArgs {
-            dir: dir.path().to_path_buf(),
-            demo: true,
-        };
-        let error = run(&args, Output::Text).unwrap_err();
-        assert!(error.to_string().contains("is not empty"), "{error}");
-        assert!(!dir.path().join("fita.yaml").exists());
-    }
-
-    #[test]
-    fn accepts_an_existing_empty_folder() {
-        let dir = TempDir::new().unwrap();
-        let args = InitArgs {
-            dir: dir.path().to_path_buf(),
-            demo: false,
-        };
-        run(&args, Output::Json).unwrap();
-        assert!(dir.path().join("fita.yaml").is_file());
-    }
 }

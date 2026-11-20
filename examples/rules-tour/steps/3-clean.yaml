@@ -1,0 +1,13 @@
+# Step 3: the same intent, written so that every check passes.
+domain: suppliers
+rules:
+  - name: same_tax_id
+    when: [equal(tax_id), valid(tax_id)]
+  - name: same_email
+    when: [equal(email)]
+    confidence: 0.8
+  - name: different_tax_id
+    when: [different(tax_id), valid(tax_id)]
+    action: never_merge
+survivorship:
+  city: [most_frequent]

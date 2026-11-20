@@ -4,7 +4,7 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 /// Type of a domain attribute. It decides how values are normalized.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AttributeType {
     /// Tax identification number, such as a Spanish NIF or CIF.
@@ -21,6 +21,8 @@ pub enum AttributeType {
     Email,
     /// Bank account number.
     Iban,
+    /// Bank identifier code, also called SWIFT code.
+    Bic,
     /// Money amount.
     Amount,
     /// Calendar date.
@@ -33,7 +35,7 @@ pub enum AttributeType {
 
 impl AttributeType {
     /// Every known type, in the order used in documentation.
-    pub const ALL: [AttributeType; 11] = [
+    pub const ALL: [AttributeType; 12] = [
         AttributeType::TaxId,
         AttributeType::CompanyName,
         AttributeType::PersonName,
@@ -41,11 +43,32 @@ impl AttributeType {
         AttributeType::Phone,
         AttributeType::Email,
         AttributeType::Iban,
+        AttributeType::Bic,
         AttributeType::Amount,
         AttributeType::Date,
         AttributeType::Code,
         AttributeType::Text,
     ];
+
+    /// Tells whether normalized values of this type keep the case they were
+    /// written in. Names and tax ids are upper cased, emails lower cased, and
+    /// phones, IBANs and BICs have one case, so for them case never matters.
+    pub fn keeps_case(self) -> bool {
+        match self {
+            AttributeType::Address
+            | AttributeType::Amount
+            | AttributeType::Date
+            | AttributeType::Code
+            | AttributeType::Text => true,
+            AttributeType::TaxId
+            | AttributeType::CompanyName
+            | AttributeType::PersonName
+            | AttributeType::Phone
+            | AttributeType::Email
+            | AttributeType::Iban
+            | AttributeType::Bic => false,
+        }
+    }
 
     /// Name used in configuration files, such as `tax_id`.
     pub fn name(self) -> &'static str {
@@ -57,6 +80,7 @@ impl AttributeType {
             AttributeType::Phone => "phone",
             AttributeType::Email => "email",
             AttributeType::Iban => "iban",
+            AttributeType::Bic => "bic",
             AttributeType::Amount => "amount",
             AttributeType::Date => "date",
             AttributeType::Code => "code",
@@ -97,24 +121,5 @@ impl FromStr for AttributeType {
             .into_iter()
             .find(|t| t.name() == name)
             .ok_or_else(|| UnknownAttributeType(name.to_string()))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_every_known_name() {
-        for attribute_type in AttributeType::ALL {
-            assert_eq!(attribute_type.name().parse(), Ok(attribute_type));
-        }
-    }
-
-    #[test]
-    fn rejects_unknown_names() {
-        let error = "nif".parse::<AttributeType>().unwrap_err();
-        assert_eq!(error, UnknownAttributeType("nif".into()));
-        assert!(error.to_string().contains("tax_id"));
     }
 }

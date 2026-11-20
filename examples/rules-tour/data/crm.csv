@@ -1,0 +1,6 @@
+crm_id,nif,company,city,mail
+C1,b-82135765,Suministros Inventados,MADRID,pedidos@inventados.example
+C2,,Suministros Inventados SL,Madrid,compras@inventados.example
+C3,12345678Z,Cliente Genérico Tres,Sevilla,
+C4,B82135766,Transportes Ficticios,Sevilla,info@ficticios.example
+C5,,Talleres Ejemplares Hnos,Zaragoza,

@@ -1,0 +1,14 @@
+# Step 1: typical mistakes. `fita validate` stops here with errors,
+# and still shows the warnings it found.
+domain: suppliers
+rules:
+  - name: same_tax_id
+    when: [equals(tax_id), valid(tax_id)]
+  - name: same_email
+    when: [equal(emial)]
+  - name: impossible
+    when: [equal(tax_id), empty(tax_id)]
+  - name: valid_email
+    when: [equal(email), valid(email)]
+  - name: same_email_twice
+    when: [equal(email), equal(email)]

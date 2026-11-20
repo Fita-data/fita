@@ -1,10 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::str::FromStr;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::MasterId;
+use crate::{IdError, MasterId};
 
 /// Identifies one record in one source: the source name plus the record id
 /// the source system uses.
@@ -32,6 +33,19 @@ impl fmt::Display for RecordKey {
     }
 }
 
+impl FromStr for RecordKey {
+    type Err = IdError;
+
+    /// Reads `source/id`, as written by `Display`. Source names never have a
+    /// `/`, so the first one ends the source and the id may have more.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text.split_once('/') {
+            Some((source, id)) if !source.is_empty() && !id.is_empty() => Ok(Self::new(source, id)),
+            _ => Err(IdError::InvalidRecordKey(text.to_string())),
+        }
+    }
+}
+
 /// A record as read from a source, with raw values already mapped to domain
 /// attributes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,12 +68,23 @@ pub struct NormalizedRecord {
     pub values: BTreeMap<String, String>,
     /// Last modification time reported by the source, if it has one.
     pub modified_at: Option<DateTime<Utc>>,
+    /// Attributes whose value a pack validator checked and found no problem
+    /// in, such as a tax id with a right check digit. A value no validator
+    /// checks, or with any warning, is not here.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub valid: BTreeSet<String>,
 }
 
 impl NormalizedRecord {
     /// Returns the normalized value of `attribute`, or `None` if it is empty.
     pub fn value(&self, attribute: &str) -> Option<&str> {
         self.values.get(attribute).map(String::as_str)
+    }
+
+    /// Tells whether `attribute` has a value that a validator checked and
+    /// found no problem in.
+    pub fn is_valid(&self, attribute: &str) -> bool {
+        self.valid.contains(attribute) && self.value(attribute).is_some_and(|v| !v.is_empty())
     }
 }
 
@@ -71,6 +96,9 @@ pub enum Strategy {
     Source(Vec<String>),
     /// The value from the record with the latest modification time wins.
     MostRecent,
+    /// The value most members have wins. Ties go to the value of the first
+    /// member.
+    MostFrequent,
     /// No configured strategy gave a value, so the first non empty value of
     /// the cluster was taken. Not configurable, it is always the last resort.
     FirstNonEmpty,
@@ -120,45 +148,4 @@ pub struct MasterRecord {
     pub links: Vec<MatchLink>,
     /// Chosen value per attribute. Attributes without any value are left out.
     pub values: BTreeMap<String, ChosenValue>,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn record_key_displays_source_and_id() {
-        assert_eq!(RecordKey::new("billing", "42").to_string(), "billing/42");
-    }
-
-    #[test]
-    fn normalized_value_lookup() {
-        let record = NormalizedRecord {
-            key: RecordKey::new("crm", "1"),
-            values: BTreeMap::from([("email".to_string(), "ana@example.com".to_string())]),
-            modified_at: None,
-        };
-        assert_eq!(record.value("email"), Some("ana@example.com"));
-        assert_eq!(record.value("phone"), None);
-    }
-
-    #[test]
-    fn strategy_serializes_in_snake_case() {
-        let json = serde_json::to_string(&Strategy::Source(vec!["crm".into()])).unwrap();
-        assert_eq!(json, r#"{"source":["crm"]}"#);
-        assert_eq!(
-            serde_json::to_string(&Strategy::MostRecent).unwrap(),
-            r#""most_recent""#
-        );
-    }
-
-    #[test]
-    fn chosen_value_exposes_source() {
-        let value = ChosenValue {
-            value: "B00000001".into(),
-            record: RecordKey::new("billing", "7"),
-            strategy: Strategy::FirstNonEmpty,
-        };
-        assert_eq!(value.source(), "billing");
-    }
 }

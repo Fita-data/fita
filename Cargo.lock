@@ -274,10 +274,16 @@ dependencies = [
 name = "fita-config"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "csv",
  "fita-core",
+ "fita-expr",
  "fita-normalize",
+ "fita-pack",
+ "semver",
  "serde",
  "serde-saphyr",
+ "serde_json",
  "tempfile",
  "thiserror",
 ]
@@ -307,6 +313,7 @@ dependencies = [
 name = "fita-engine"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "fita-config",
  "fita-connect",
  "fita-core",
@@ -320,11 +327,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "fita-expr"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "fita-core",
+ "thiserror",
+]
+
+[[package]]
 name = "fita-match"
 version = "0.1.0"
 dependencies = [
  "fita-config",
  "fita-core",
+ "fita-expr",
 ]
 
 [[package]]
@@ -333,7 +350,40 @@ version = "0.1.0"
 dependencies = [
  "fita-core",
  "serde",
+ "thiserror",
  "unicode-normalization",
+]
+
+[[package]]
+name = "fita-pack"
+version = "0.1.0"
+dependencies = [
+ "csv",
+ "fita-pack-api",
+ "fita-pack-es",
+ "fita-pack-us",
+ "semver",
+ "serde",
+ "serde-saphyr",
+ "thiserror",
+]
+
+[[package]]
+name = "fita-pack-api"
+version = "0.1.0"
+
+[[package]]
+name = "fita-pack-es"
+version = "0.1.0"
+dependencies = [
+ "fita-pack-api",
+]
+
+[[package]]
+name = "fita-pack-us"
+version = "0.1.0"
+dependencies = [
+ "fita-pack-api",
 ]
 
 [[package]]

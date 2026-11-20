@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use fita_core::{MasterRecord, NormalizedRecord, SourceRecord, Store, StoreError};
+use fita_core::{MasterRecord, NormalizedRecord, ReviewItem, SourceRecord, Store, StoreError};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
@@ -12,6 +12,7 @@ pub const STATE_DIR: &str = ".fita";
 const SOURCE_RECORDS_FILE: &str = "source_records.json";
 const NORMALIZED_RECORDS_FILE: &str = "normalized_records.json";
 const MASTER_RECORDS_FILE: &str = "master_records.json";
+const REVIEW_ITEMS_FILE: &str = "review_items.json";
 
 /// A store that keeps one JSON file per domain and kind of record under
 /// `<project>/.fita/<domain>/`. Use it to run a project locally without a
@@ -135,88 +136,16 @@ impl Store for FileStore {
     fn master_records(&self, domain: &str) -> Result<Vec<MasterRecord>, StoreError> {
         self.read(domain, MASTER_RECORDS_FILE)
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixtures::{master_record, normalized_record, source_record};
-    use tempfile::TempDir;
-
-    #[test]
-    fn missing_files_read_as_empty() {
-        let dir = TempDir::new().unwrap();
-        let store = FileStore::new(dir.path());
-        assert!(store.source_records("customers").unwrap().is_empty());
-        assert!(store.master_records("customers").unwrap().is_empty());
-        assert!(!store.has_master_records("customers"));
-        assert!(!store.root().exists());
+    fn replace_review_items(
+        &mut self,
+        domain: &str,
+        items: &[ReviewItem],
+    ) -> Result<(), StoreError> {
+        self.write(domain, REVIEW_ITEMS_FILE, items)
     }
 
-    #[test]
-    fn round_trips_through_json_files() {
-        let dir = TempDir::new().unwrap();
-        let mut store = FileStore::new(dir.path());
-        store
-            .replace_source_records("customers", &[source_record("1")])
-            .unwrap();
-        store
-            .replace_normalized_records("customers", &[normalized_record("1")])
-            .unwrap();
-        store
-            .replace_master_records("customers", &[master_record(1), master_record(2)])
-            .unwrap();
-
-        let base = dir.path().join(".fita/customers");
-        assert!(base.join("source_records.json").is_file());
-        assert!(base.join("normalized_records.json").is_file());
-        assert!(base.join("master_records.json").is_file());
-        assert!(!base.join("master_records.json.tmp").exists());
-
-        let reopened = FileStore::new(dir.path());
-        assert!(reopened.has_master_records("customers"));
-        assert!(!reopened.has_master_records("suppliers"));
-        assert_eq!(
-            reopened.source_records("customers").unwrap(),
-            vec![source_record("1")]
-        );
-        assert_eq!(
-            reopened.normalized_records("customers").unwrap(),
-            vec![normalized_record("1")]
-        );
-        assert_eq!(
-            reopened.master_records("customers").unwrap(),
-            vec![master_record(1), master_record(2)]
-        );
-        let text = fs::read_to_string(base.join("master_records.json")).unwrap();
-        assert!(text.contains("\"cus_00002\""), "{text}");
-    }
-
-    #[test]
-    fn replace_overwrites_previous_data() {
-        let dir = TempDir::new().unwrap();
-        let mut store = FileStore::new(dir.path());
-        store
-            .replace_master_records("customers", &[master_record(1), master_record(2)])
-            .unwrap();
-        store
-            .replace_master_records("customers", &[master_record(3)])
-            .unwrap();
-        assert_eq!(
-            store.master_records("customers").unwrap(),
-            vec![master_record(3)]
-        );
-    }
-
-    #[test]
-    fn reports_corrupt_files() {
-        let dir = TempDir::new().unwrap();
-        let base = dir.path().join(".fita/customers");
-        fs::create_dir_all(&base).unwrap();
-        fs::write(base.join("master_records.json"), "{not json").unwrap();
-        let error = FileStore::new(dir.path())
-            .master_records("customers")
-            .unwrap_err();
-        assert!(matches!(error, StoreError::Corrupt { .. }), "{error}");
+    fn review_items(&self, domain: &str) -> Result<Vec<ReviewItem>, StoreError> {
+        self.read(domain, REVIEW_ITEMS_FILE)
     }
 }

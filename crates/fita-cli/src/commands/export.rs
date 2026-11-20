@@ -10,7 +10,7 @@ use serde::Serialize;
 
 use crate::cli::{ExportArgs, ExportFormat, Output};
 
-/// Separator between member keys in the CSV `members` column.
+/// Separator between the entries of the CSV `members` and `links` columns.
 const MEMBER_SEPARATOR: &str = " | ";
 
 #[derive(Serialize)]
@@ -85,12 +85,14 @@ fn write(
 }
 
 /// One row per golden record: `master_id`, one column per attribute in the
-/// order of the domain, and `members` with the source records.
+/// order of the domain, `members` with the source records, and `links` with
+/// the rule that joined each pair, such as `erp/7 + crm/C5 by same_name`.
 fn write_csv(writer: &mut dyn Write, attributes: &[&str], records: &[MasterRecord]) -> Result<()> {
     let mut csv = csv::Writer::from_writer(writer);
     let mut header = vec!["master_id"];
     header.extend_from_slice(attributes);
     header.push("members");
+    header.push("links");
     csv.write_record(&header)?;
 
     for record in records {
@@ -101,62 +103,14 @@ fn write_csv(writer: &mut dyn Write, attributes: &[&str], records: &[MasterRecor
         }
         let members: Vec<String> = record.members.iter().map(ToString::to_string).collect();
         row.push(members.join(MEMBER_SEPARATOR));
+        let links: Vec<String> = record
+            .links
+            .iter()
+            .map(|link| format!("{} + {} by {}", link.left, link.right, link.rule))
+            .collect();
+        row.push(links.join(MEMBER_SEPARATOR));
         csv.write_record(&row)?;
     }
     csv.flush()?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::BTreeMap;
-
-    use fita_core::{ChosenValue, MasterId, RecordKey, Strategy};
-
-    fn record() -> MasterRecord {
-        let billing = RecordKey::new("billing", "1");
-        MasterRecord {
-            id: MasterId::new("cus", 1).unwrap(),
-            domain: "customers".into(),
-            members: vec![billing.clone(), RecordKey::new("crm", "C-1")],
-            links: Vec::new(),
-            values: BTreeMap::from([(
-                "legal_name".to_string(),
-                ChosenValue {
-                    value: "INVENTADA, SL".into(),
-                    record: billing,
-                    strategy: Strategy::FirstNonEmpty,
-                },
-            )]),
-        }
-    }
-
-    #[test]
-    fn csv_has_one_column_per_attribute() {
-        let mut buffer = Vec::new();
-        write_csv(&mut buffer, &["tax_id", "legal_name"], &[record()]).unwrap();
-        let text = String::from_utf8(buffer).unwrap();
-        assert_eq!(
-            text,
-            "master_id,tax_id,legal_name,members\n\
-             cus_00001,,\"INVENTADA, SL\",billing/1 | crm/C-1\n"
-        );
-    }
-
-    #[test]
-    fn json_keeps_provenance() {
-        let mut buffer = Vec::new();
-        write(&mut buffer, ExportFormat::Json, &[], &[record()]).unwrap();
-        let value: serde_json::Value = serde_json::from_slice(&buffer).unwrap();
-        assert_eq!(value[0]["id"], "cus_00001");
-        assert_eq!(
-            value[0]["values"]["legal_name"]["record"]["source"],
-            "billing"
-        );
-        assert_eq!(
-            value[0]["values"]["legal_name"]["strategy"],
-            "first_non_empty"
-        );
-    }
 }

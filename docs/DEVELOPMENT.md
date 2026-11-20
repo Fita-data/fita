@@ -8,8 +8,10 @@ How to work in this repository. If you are new, read [ARCHITECTURE.md](ARCHITECT
 - PostgreSQL 15 or newer with the `btree_gist` extension, or Docker to run `deploy/docker/docker-compose.yml`
 - Node 20+ for `ui/`
 - Python 3.10+ and maturin for `python/`
+- The [fita-packs](https://github.com/Fita-data/fita-packs) repository checked out next to this one, as `../fita-packs`. The `fita-pack` crate is a path dependency on it.
 
 ```sh
+git clone https://github.com/Fita-data/fita-packs ../fita-packs
 cargo build
 cargo test --workspace
 docker compose -f deploy/docker/docker-compose.yml up -d   # local PostgreSQL with dummy credentials
@@ -33,15 +35,16 @@ All four must pass. CI runs the same commands.
 | --- | --- |
 | A new domain type, id or error | `fita-core` |
 | A new config key | `fita-config`, plus the JSON Schema and a test with an invalid file |
-| A new rule function | `fita-expr`, plus docs in the rule reference |
+| A new rule function | a folder in `fita-expr/src/functions/`, following the steps in its `mod.rs`, plus docs in the rule reference |
 | A new attribute type or normalizer | `fita-normalize` (generic) or a pack in `fita-packs` (country specific) |
-| A new database connector | `fita-connect/src/db/` |
+| A new database connector | `fita-connect/src/db/`, and its reader in `fita-engine/src/sources/` |
 | A new connector for an application | usually `fita-connectors`, not here |
 | A change to matching or clustering | `fita-match`, with a benchmark run |
+| A new way of finding candidate pairs | a `Blocking` strategy in `fita-match/src/blocking/` |
 | A schema change | a new file in `migrations/`, never an edit to an existing one |
 | A new endpoint | `fita-api`, with utoipa annotations so it appears in OpenAPI |
 | A new MCP tool | `fita-mcp`, reusing the same service as the API |
-| A new CLI command | `fita-cli`, with `--help` examples and `--output json` support |
+| A new CLI command | `fita-cli`, with `--help` examples and `--output json` support; the work goes in a service of `fita-engine`, so the API can reuse it |
 | A decision that future contributors should know | a new ADR in `docs/adr/` |
 
 ## Code conventions
@@ -73,7 +76,7 @@ All four must pass. CI runs the same commands.
 
 ## Tests
 
-- Unit tests live next to the code (`#[cfg(test)] mod tests`).
+- Tests live in the `tests/` folder of each crate, one file per behaviour, and use only the public API. Helpers shared by several files go in `tests/common/mod.rs`. Source files hold no tests, not even `#[cfg(test)]` modules. A binary crate such as `fita-cli` is tested through the binary it builds, its public API.
 - Normalizers and validators need golden tests (input and expected output in a CSV under `tests/golden/`) and property tests with proptest, for example that normalizing twice equals normalizing once.
 - Integration tests that need PostgreSQL are marked `#[ignore]` and run in CI with a real database.
 - `fita-match`, `fita-survive` and `fita-expr` must stay above 90% coverage.

@@ -41,13 +41,13 @@ pub fn run(args: &ValidateArgs, output: Output) -> Result<ExitCode> {
             }
             Ok(ExitCode::SUCCESS)
         }
-        Err(LoadError::Invalid(issues)) if output == Output::Json => {
+        Err(LoadError::Invalid { errors, warnings }) if output == Output::Json => {
             super::print_json(&Report {
                 valid: false,
                 domains: 0,
                 sources: 0,
-                errors: texts(&issues),
-                warnings: Vec::new(),
+                errors: texts(&errors),
+                warnings: texts(&warnings),
             })?;
             Ok(ExitCode::FAILURE)
         }

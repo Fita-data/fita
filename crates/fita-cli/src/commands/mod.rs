@@ -3,6 +3,7 @@
 
 pub mod export;
 pub mod init;
+pub mod review;
 pub mod run;
 pub mod validate;
 

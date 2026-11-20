@@ -1,0 +1,17 @@
+# Step 7: typical mistakes with the functions that give a number.
+domain: suppliers
+rules:
+  - name: percent
+    when: [prefix(name, 4), 'similarity(name) >= 85']
+  - name: no_number
+    when: [prefix(name, 4), similarity(name)]
+  - name: similar_tax_id
+    when: [equal(city), 'similarity(tax_id) >= 0.9']
+  - name: opposite
+    when: [prefix(name, 4), 'jaro_winkler(name) >= 0.9', 'jaro_winkler(name) < 0.5']
+  - name: always
+    when: [equal(email), 'similarity(name) >= 0']
+  - name: distance_as_score
+    when: [equal(email), 'levenshtein(name) >= 0.9']
+  - name: only_a_score
+    when: ['similarity(name) >= 0.9']

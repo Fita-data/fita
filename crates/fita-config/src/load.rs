@@ -1,26 +1,34 @@
 //! Reading project files and turning them into validated types.
+//!
+//! [`load`] reads the files in order, each kind of file in its own module
+//! (`domains`, `sources`, `packs`, `rules`, `survivorship`, `decisions`), all
+//! reporting to the same [`Loader`], which collects every issue found.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use fita_core::{is_valid_prefix, Strategy};
-use fita_normalize::AttributeType;
+use fita_normalize::PackSet;
 use serde::de::DeserializeOwned;
 
-use crate::model::{
-    Attribute, Connector, Domain, MatchRule, Project, RuleSet, Source, DEFAULT_CSV_SEPARATOR,
-};
-use crate::raw::{RawDomain, RawEntry, RawRule, RawRules, RawSettings, RawSource};
-use crate::rules::{
-    is_valid_name, parse_condition, parse_strategy, rejoin_split_calls, Condition, ParsedStrategy,
-};
+use crate::entries::Place;
+use crate::model::Project;
+use crate::packs::pack_functions;
+use crate::raw::RawSettings;
 use crate::{Issue, LoadError};
 
-const SETTINGS_FILE: &str = "fita.yaml";
+pub(crate) const SETTINGS_FILE: &str = "fita.yaml";
+
+/// What the YAML parser says about a quoted text followed by more text, as
+/// `'HOSPITAL')` in `[contains(name, 'HOSPITAL')]`. If its wording changes,
+/// the hint below is no longer added, and a test says so.
+const QUOTE_INSIDE_FLOW_LIST: &str = "invalid trailing content after";
+
+/// How to fix a condition with quotes inside a `[...]` list.
+const QUOTE_HINT: &str = "; inside [...] a quote can only wrap a whole entry, so write a condition with quotes on its own \"- \" line, or leave the text unquoted, as in contains(name, HOSPITAL)";
 const DOMAINS_DIR: &str = "domains";
 const SOURCES_DIR: &str = "sources";
 const RULES_DIR: &str = "rules";
+const DECISIONS_DIR: &str = crate::decisions::DECISIONS_DIR;
 
 /// Loads and validates the project in `root`.
 ///
@@ -35,15 +43,46 @@ pub fn load(root: &Path) -> Result<Project, LoadError> {
         root,
         errors: Vec::new(),
         warnings: Vec::new(),
+        case_sensitive: false,
     };
 
-    let name = loader.load_settings();
-    let domains = loader.load_domains();
-    let sources = loader.load_sources(&domains);
-    let rules = loader.load_rules(&domains, &sources);
+    let settings = loader.load_settings();
+    let name = settings.as_ref().map(|settings| settings.name.clone());
+    loader.case_sensitive = settings
+        .as_ref()
+        .is_some_and(|settings| settings.case_sensitive);
+    // Without fita.yaml the packs of the project are unknown: its error is
+    // reported, and nothing is judged by packs it may not have listed.
+    let errors_before_packs = loader.errors.len();
+    let packs = match settings {
+        Some(settings) => loader.load_packs(settings.packs),
+        None => Vec::new(),
+    };
+    let packs_loaded = name.is_some() && loader.errors.len() == errors_before_packs;
+    // Errors in the packs are already reported; then kinds are not checked.
+    let pack_set = PackSet::new(&packs, &pack_functions())
+        .ok()
+        .filter(|_| name.is_some());
+    let domains = loader.load_domains(pack_set.as_ref());
+    let sources = loader.load_sources(&domains, &packs);
+    if let Some(pack_set) = &pack_set {
+        loader.check_claimless(pack_set, &sources);
+    }
+    // A pack that failed to load is left out, so rules are not judged by the
+    // validators that remain: that would blame them for the pack error.
+    let rule_packs = pack_set.as_ref().filter(|_| packs_loaded);
+    let rules = loader.load_rules(&domains, &sources, rule_packs);
+    let decisions = loader.load_decisions(&domains, &sources);
 
+    // Read like the files: by file, then line and column. Issues about a
+    // whole file come first; the sort is stable, so ties keep their order.
+    sort_by_place(&mut loader.errors);
+    sort_by_place(&mut loader.warnings);
     if !loader.errors.is_empty() {
-        return Err(LoadError::Invalid(loader.errors));
+        return Err(LoadError::Invalid {
+            errors: loader.errors,
+            warnings: loader.warnings,
+        });
     }
     Ok(Project {
         root: root.to_path_buf(),
@@ -51,6 +90,8 @@ pub fn load(root: &Path) -> Result<Project, LoadError> {
         domains,
         sources,
         rules,
+        decisions,
+        packs,
         warnings: loader.warnings,
     })
 }
@@ -59,6 +100,8 @@ struct Loader<'a> {
     root: &'a Path,
     errors: Vec<Issue>,
     warnings: Vec<Issue>,
+    /// The project's choice for attributes that do not set `case_sensitive`.
+    case_sensitive: bool,
 }
 
 impl Loader<'_> {
@@ -70,8 +113,19 @@ impl Loader<'_> {
         self.warnings.push(Issue::new(path, message));
     }
 
+    /// An error at `place` in the file, or about the whole file without one.
+    fn error_at(&mut self, path: &Path, place: Option<Place>, message: impl Into<String>) {
+        self.errors.push(issue_at(path, place, message));
+    }
+
+    /// A warning at `place` in the file, or about the whole file without one.
+    fn warning_at(&mut self, path: &Path, place: Option<Place>, message: impl Into<String>) {
+        self.warnings.push(issue_at(path, place, message));
+    }
+
     /// Reads and parses one YAML file. `path` is relative to the project.
-    fn read_yaml<T: DeserializeOwned>(&mut self, path: &Path) -> Option<T> {
+    /// Returns the text of the file too.
+    fn read_yaml<T: DeserializeOwned>(&mut self, path: &Path) -> Option<(String, T)> {
         let text = match fs::read_to_string(self.root.join(path)) {
             Ok(text) => text,
             Err(error) => {
@@ -80,18 +134,38 @@ impl Loader<'_> {
             }
         };
         match serde_saphyr::from_str(&text) {
-            Ok(value) => Some(value),
+            Ok(value) => Some((text, value)),
             Err(error) => {
-                // Keep each issue on one line: no source snippet.
-                self.error(path, format!("invalid YAML: {}", error.without_snippet()));
+                // Keep each issue on one line: no source snippet. The place
+                // goes before the message, as for every other issue.
+                let mut message = error.without_snippet().to_string();
+                let place = error.location().and_then(|location| {
+                    let line = usize::try_from(location.line()).ok()?;
+                    let column = usize::try_from(location.column()).ok()?;
+                    (line > 0).then_some((line, column))
+                });
+                if let Some((line, column)) = place {
+                    message = message.replace(&format!(" at line {line}, column {column}"), "");
+                }
+                let hint = if message.contains(QUOTE_INSIDE_FLOW_LIST) {
+                    QUOTE_HINT
+                } else {
+                    ""
+                };
+                self.errors.push(Issue::at(
+                    path,
+                    place.map(|(line, _)| line),
+                    place.map(|(_, column)| column),
+                    format!("invalid YAML: {message}{hint}"),
+                ));
                 None
             }
         }
     }
 
     /// Reads every `.yaml` or `.yml` file of a project folder, sorted by
-    /// path. A missing folder counts as empty.
-    fn read_folder<T: DeserializeOwned>(&mut self, folder: &str) -> Vec<(PathBuf, T)> {
+    /// path, with its text. A missing folder counts as empty.
+    fn read_folder<T: DeserializeOwned>(&mut self, folder: &str) -> Vec<(PathBuf, String, T)> {
         let dir = self.root.join(folder);
         if !dir.exists() {
             return Vec::new();
@@ -117,415 +191,37 @@ impl Loader<'_> {
 
         let mut files = Vec::new();
         for path in paths {
-            if let Some(value) = self.read_yaml(&path) {
-                files.push((path, value));
+            if let Some((text, value)) = self.read_yaml(&path) {
+                files.push((path, text, value));
             }
         }
         files
     }
 
-    fn load_settings(&mut self) -> Option<String> {
+    fn load_settings(&mut self) -> Option<RawSettings> {
         let path = Path::new(SETTINGS_FILE);
-        let settings: RawSettings = self.read_yaml(path)?;
+        let (_, settings): (String, RawSettings) = self.read_yaml(path)?;
         if settings.name.trim().is_empty() {
             self.error(path, "name must not be empty");
-        }
-        if settings.packs.is_some() {
-            self.warning(path, "packs are not supported yet and are ignored");
         }
         if settings.working_store.is_some() {
             self.warning(path, "working_store is not supported yet and is ignored");
         }
-        Some(settings.name)
+        Some(settings)
     }
+}
 
-    fn load_domains(&mut self) -> Vec<Domain> {
-        let files: Vec<(PathBuf, RawDomain)> = self.read_folder(DOMAINS_DIR);
-        if files.is_empty() && self.errors.is_empty() {
-            self.error(Path::new(DOMAINS_DIR), "the project has no domains");
-        }
-        let mut domains = Vec::new();
-        let mut names = BTreeSet::new();
-        let mut prefixes = BTreeSet::new();
-        for (path, raw) in files {
-            if !is_valid_name(&raw.name) {
-                self.error(&path, format!("invalid domain name {:?}", raw.name));
-            } else if !names.insert(raw.name.clone()) {
-                self.error(
-                    &path,
-                    format!("domain {:?} is defined more than once", raw.name),
-                );
-            }
-            if !is_valid_prefix(&raw.prefix) {
-                self.error(
-                    &path,
-                    format!(
-                        "invalid prefix {:?}, use lowercase letters and digits",
-                        raw.prefix
-                    ),
-                );
-            } else if !prefixes.insert(raw.prefix.clone()) {
-                self.error(
-                    &path,
-                    format!("prefix {:?} is used by another domain", raw.prefix),
-                );
-            }
-            let attributes = self.domain_attributes(&path, raw.attributes);
-            domains.push(Domain {
-                name: raw.name,
-                prefix: raw.prefix,
-                attributes,
-            });
-        }
-        domains.sort_by(|a, b| a.name.cmp(&b.name));
-        domains
-    }
+fn sort_by_place(issues: &mut [Issue]) {
+    issues.sort_by(|a, b| (&a.path, a.line, a.column).cmp(&(&b.path, b.line, b.column)));
+}
 
-    fn domain_attributes(
-        &mut self,
-        path: &Path,
-        raw: Vec<crate::raw::RawAttribute>,
-    ) -> Vec<Attribute> {
-        if raw.is_empty() {
-            self.error(path, "a domain needs at least one attribute");
-        }
-        let mut attributes = Vec::new();
-        let mut names = BTreeSet::new();
-        for attribute in raw {
-            if !is_valid_name(&attribute.name) {
-                self.error(path, format!("invalid attribute name {:?}", attribute.name));
-            } else if !names.insert(attribute.name.clone()) {
-                self.error(
-                    path,
-                    format!("attribute {:?} is defined more than once", attribute.name),
-                );
-            }
-            match attribute.attribute_type.parse::<AttributeType>() {
-                Ok(attribute_type) => attributes.push(Attribute {
-                    name: attribute.name,
-                    attribute_type,
-                    personal: attribute.personal,
-                }),
-                Err(error) => self.error(path, format!("attribute {:?}: {error}", attribute.name)),
-            }
-        }
-        attributes
-    }
-
-    fn load_sources(&mut self, domains: &[Domain]) -> Vec<Source> {
-        let files: Vec<(PathBuf, RawSource)> = self.read_folder(SOURCES_DIR);
-        let mut sources = Vec::new();
-        let mut names = BTreeSet::new();
-        for (path, raw) in files {
-            if !is_valid_name(&raw.name) {
-                self.error(&path, format!("invalid source name {:?}", raw.name));
-            } else if !names.insert(raw.name.clone()) {
-                self.error(
-                    &path,
-                    format!("source {:?} is defined more than once", raw.name),
-                );
-            }
-            if let Some(source) = self.source(&path, raw, domains) {
-                sources.push(source);
-            }
-        }
-        sources.sort_by(|a, b| a.name.cmp(&b.name));
-        sources
-    }
-
-    fn source(&mut self, path: &Path, raw: RawSource, domains: &[Domain]) -> Option<Source> {
-        if raw.schedule.is_some() {
-            self.warning(path, "schedule is not supported yet and is ignored");
-        }
-        let domain = domains.iter().find(|domain| domain.name == raw.domain);
-        if domain.is_none() {
-            self.error(path, format!("unknown domain {:?}", raw.domain));
-        }
-        if raw.key.trim().is_empty() {
-            self.error(path, "key must name the column with the record id");
-        }
-        if raw
-            .modified_at
-            .as_deref()
-            .is_some_and(|c| c.trim().is_empty())
-        {
-            self.error(path, "modified_at must name a column or be left out");
-        }
-        if raw.mapping.is_empty() {
-            self.error(path, "mapping must map at least one attribute to a column");
-        }
-        for (attribute, column) in &raw.mapping {
-            if let Some(domain) = domain {
-                if domain.attribute(attribute).is_none() {
-                    self.error(
-                        path,
-                        format!(
-                            "attribute {attribute:?} does not exist in domain {:?}",
-                            domain.name
-                        ),
-                    );
-                }
-            }
-            if column.trim().is_empty() {
-                self.error(
-                    path,
-                    format!("attribute {attribute:?} is mapped to an empty column"),
-                );
-            }
-        }
-        let connector = self.connector(path, raw.connector)?;
-        Some(Source {
-            name: raw.name,
-            domain: raw.domain,
-            connector,
-            key: raw.key,
-            modified_at: raw.modified_at,
-            mapping: raw.mapping,
-        })
-    }
-
-    fn connector(&mut self, path: &Path, raw: crate::raw::RawConnector) -> Option<Connector> {
-        if raw.kind != "csv" {
-            self.error(
-                path,
-                format!(
-                    "connector type {:?} is not supported yet, only csv",
-                    raw.kind
-                ),
-            );
-            return None;
-        }
-        let Some(file) = raw.path.filter(|file| !file.trim().is_empty()) else {
-            self.error(path, "a csv connector needs a path");
-            return None;
-        };
-        let separator = match raw.separator.as_deref() {
-            None => DEFAULT_CSV_SEPARATOR,
-            Some(text) => match text.as_bytes() {
-                [byte] if byte.is_ascii() && *byte != b'"' && *byte != b'\n' => *byte,
-                _ => {
-                    self.error(
-                        path,
-                        format!("separator {text:?} must be a single ASCII character"),
-                    );
-                    return None;
-                }
-            },
-        };
-        Some(Connector::Csv {
-            path: self.root.join(file),
-            separator,
-        })
-    }
-
-    fn load_rules(&mut self, domains: &[Domain], sources: &[Source]) -> Vec<RuleSet> {
-        let files: Vec<(PathBuf, RawRules)> = self.read_folder(RULES_DIR);
-        let mut sets = Vec::new();
-        let mut seen = BTreeSet::new();
-        for (path, raw) in files {
-            let Some(domain) = domains.iter().find(|domain| domain.name == raw.domain) else {
-                self.error(&path, format!("unknown domain {:?}", raw.domain));
-                continue;
-            };
-            if !seen.insert(raw.domain.clone()) {
-                self.error(
-                    &path,
-                    format!("domain {:?} has more than one rules file", raw.domain),
-                );
-                continue;
-            }
-            if raw.blocking.is_some() {
-                self.warning(&path, "blocking is not supported yet and is ignored");
-            }
-            if raw.model.is_some() {
-                self.warning(
-                    &path,
-                    "the probabilistic model is not supported yet and is ignored",
-                );
-            }
-            let rules = self.match_rules(&path, domain, raw.rules);
-            let survivorship = self.survivorship(&path, domain, sources, raw.survivorship);
-            sets.push(RuleSet {
-                domain: raw.domain,
-                version: raw.version,
-                rules,
-                survivorship,
-            });
-        }
-        sets.sort_by(|a, b| a.domain.cmp(&b.domain));
-        sets
-    }
-
-    fn match_rules(&mut self, path: &Path, domain: &Domain, raw: Vec<RawRule>) -> Vec<MatchRule> {
-        let mut rules = Vec::new();
-        let mut names = BTreeSet::new();
-        for rule in raw {
-            if rule.name.trim().is_empty() {
-                self.error(path, "a rule needs a name");
-            } else if !names.insert(rule.name.clone()) {
-                self.error(
-                    path,
-                    format!("rule {:?} is defined more than once", rule.name),
-                );
-            }
-            if let Some(rule) = self.match_rule(path, domain, rule) {
-                rules.push(rule);
-            }
-        }
-        rules
-    }
-
-    /// Validates one rule. Returns it only if it is valid and supported.
-    fn match_rule(&mut self, path: &Path, domain: &Domain, rule: RawRule) -> Option<MatchRule> {
-        let name = &rule.name;
-        let confidence = rule.confidence.unwrap_or(1.0);
-        let mut valid = true;
-        let mut unsupported = BTreeSet::new();
-
-        if !(0.0..=1.0).contains(&confidence) {
-            self.error(
-                path,
-                format!("rule {name:?}: confidence must be between 0 and 1"),
-            );
-            valid = false;
-        }
-        match rule.action.as_deref() {
-            None | Some("merge") => {}
-            Some(action @ ("review" | "never_merge")) => {
-                unsupported.insert(format!("action {action}"));
-            }
-            Some(other) => {
-                self.error(
-                    path,
-                    format!(
-                        "rule {name:?}: unknown action {other:?}, use merge, review or never_merge"
-                    ),
-                );
-                valid = false;
-            }
-        }
-        if rule.when.is_empty() {
-            self.error(
-                path,
-                format!("rule {name:?}: when needs at least one condition"),
-            );
-            valid = false;
-        }
-
-        let mut attributes = Vec::new();
-        for entry in &rejoin_split_calls(rule.when) {
-            match parse_condition(entry) {
-                Condition::Equal(attribute) => {
-                    if domain.attribute(&attribute).is_none() {
-                        self.error(
-                            path,
-                            format!("rule {name:?}: attribute {attribute:?} does not exist in domain {:?}", domain.name),
-                        );
-                        valid = false;
-                    }
-                    attributes.push(attribute);
-                }
-                Condition::Unsupported(what) => {
-                    unsupported.insert(what);
-                }
-                Condition::Invalid(message) => {
-                    self.error(path, format!("rule {name:?}: {message}"));
-                    valid = false;
-                }
-            }
-        }
-
-        if !valid {
-            return None;
-        }
-        if !unsupported.is_empty() {
-            let list: Vec<String> = unsupported.into_iter().collect();
-            self.warning(
-                path,
-                format!(
-                    "rule {name:?} is skipped, not supported yet: {}",
-                    list.join(", ")
-                ),
-            );
-            return None;
-        }
-        Some(MatchRule {
-            name: rule.name,
-            attributes,
-            confidence,
-        })
-    }
-
-    fn survivorship(
-        &mut self,
-        path: &Path,
-        domain: &Domain,
-        sources: &[Source],
-        raw: BTreeMap<String, Vec<RawEntry>>,
-    ) -> BTreeMap<String, Vec<Strategy>> {
-        let mut result = BTreeMap::new();
-        for (attribute, entries) in raw {
-            if domain.attribute(&attribute).is_none() {
-                self.error(
-                    path,
-                    format!(
-                        "survivorship: attribute {attribute:?} does not exist in domain {:?}",
-                        domain.name
-                    ),
-                );
-                continue;
-            }
-            let mut strategies = Vec::new();
-            for entry in rejoin_split_calls(entries) {
-                let RawEntry::Text(entry) = entry else {
-                    self.error(path, format!("survivorship of {attribute:?}: a strategy must be a text such as most_recent"));
-                    continue;
-                };
-                match parse_strategy(&entry) {
-                    ParsedStrategy::Supported(strategy) => {
-                        self.check_strategy_sources(path, &attribute, domain, sources, &strategy);
-                        strategies.push(strategy);
-                    }
-                    ParsedStrategy::Unsupported(name) => self.warning(
-                        path,
-                        format!("survivorship of {attribute:?}: {name} is not supported yet and is skipped"),
-                    ),
-                    ParsedStrategy::Invalid(message) => {
-                        self.error(path, format!("survivorship of {attribute:?}: {message}"))
-                    }
-                }
-            }
-            result.insert(attribute, strategies);
-        }
-        result
-    }
-
-    fn check_strategy_sources(
-        &mut self,
-        path: &Path,
-        attribute: &str,
-        domain: &Domain,
-        sources: &[Source],
-        strategy: &Strategy,
-    ) {
-        let Strategy::Source(names) = strategy else {
-            return;
-        };
-        for name in names {
-            let belongs = sources
-                .iter()
-                .any(|source| &source.name == name && source.domain == domain.name);
-            if !belongs {
-                self.error(
-                    path,
-                    format!(
-                        "survivorship of {attribute:?}: source {name:?} does not exist in domain {:?}",
-                        domain.name
-                    ),
-                );
-            }
-        }
-    }
+fn issue_at(path: &Path, place: Option<Place>, message: impl Into<String>) -> Issue {
+    Issue::at(
+        path,
+        place.map(|place| place.line),
+        place.and_then(|place| place.column),
+        message,
+    )
 }
 
 fn is_yaml(path: &Path) -> bool {
@@ -536,5 +232,11 @@ fn is_yaml(path: &Path) -> bool {
         )
 }
 
-#[cfg(test)]
-mod tests;
+mod decisions;
+mod domains;
+mod entries;
+mod packs;
+mod rule_checks;
+mod rules;
+mod sources;
+mod survivorship;

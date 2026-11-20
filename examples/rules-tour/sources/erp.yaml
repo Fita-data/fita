@@ -1,0 +1,5 @@
+name: erp
+domain: suppliers
+connector: { type: csv, path: data/erp.csv }
+key: id
+mapping: { tax_id: cif, name: nombre, city: ciudad, email: correo }

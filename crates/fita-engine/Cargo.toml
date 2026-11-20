@@ -8,6 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+chrono.workspace = true
 fita-config.workspace = true
 fita-connect.workspace = true
 fita-core.workspace = true

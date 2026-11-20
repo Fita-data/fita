@@ -10,3 +10,6 @@ publish.workspace = true
 [dependencies]
 fita-config.workspace = true
 fita-core.workspace = true
+
+[dev-dependencies]
+fita-expr.workspace = true

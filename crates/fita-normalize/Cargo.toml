@@ -10,4 +10,5 @@ publish.workspace = true
 [dependencies]
 fita-core.workspace = true
 serde.workspace = true
+thiserror.workspace = true
 unicode-normalization.workspace = true

@@ -1,108 +1,13 @@
-use std::fs;
+//! Loading projects: domains, sources, rules and the errors found in them.
 
+mod common;
+
+use fita_config::{load, Connector, LoadError, MatchRule, OnConflict, RuleAction};
 use fita_core::Strategy;
+use fita_expr::{CaseSensitive, Condition, Expr};
 use fita_normalize::AttributeType;
-use tempfile::TempDir;
 
-use crate::{load, Connector, LoadError, MatchRule, Project};
-
-const SETTINGS: &str = "name: demo\n";
-
-const CUSTOMERS: &str = "\
-name: customers
-prefix: cus
-attributes:
-  - { name: tax_id, type: tax_id }
-  - { name: legal_name, type: company_name }
-  - { name: email, type: email, personal: true }
-  - { name: postcode, type: code }
-";
-
-const BILLING: &str = "\
-name: billing
-domain: customers
-connector:
-  type: csv
-  path: data/billing.csv
-  separator: ';'
-key: id
-modified_at: updated
-mapping:
-  tax_id: nif
-  legal_name: name
-";
-
-const CRM: &str = "\
-name: crm
-domain: customers
-connector: { type: csv, path: data/crm.csv }
-key: crm_id
-mapping:
-  email: mail
-";
-
-const RULES: &str = "\
-domain: customers
-version: 3
-rules:
-  - name: same_tax_id_and_postcode
-    when: [equal(tax_id), equal(postcode)]
-    confidence: 0.95
-  - name: same_email
-    when: [equal(email)]
-survivorship:
-  tax_id: [source(billing), most_recent]
-  email: [source(crm, billing)]
-";
-
-fn project(files: &[(&str, &str)]) -> TempDir {
-    let dir = TempDir::new().unwrap();
-    for (path, content) in files {
-        let full = dir.path().join(path);
-        fs::create_dir_all(full.parent().unwrap()).unwrap();
-        fs::write(full, content).unwrap();
-    }
-    dir
-}
-
-fn valid_files() -> Vec<(&'static str, &'static str)> {
-    vec![
-        ("fita.yaml", SETTINGS),
-        ("domains/customers.yaml", CUSTOMERS),
-        ("sources/billing.yaml", BILLING),
-        ("sources/crm.yml", CRM),
-        ("rules/customers.yaml", RULES),
-    ]
-}
-
-/// Valid files with one of them replaced.
-fn with(path: &'static str, content: &'static str) -> Vec<(&'static str, &'static str)> {
-    let mut files = valid_files();
-    files.retain(|(p, _)| *p != path);
-    files.push((path, content));
-    files
-}
-
-fn load_ok(files: &[(&str, &str)]) -> Project {
-    let dir = project(files);
-    load(dir.path()).unwrap_or_else(|error| panic!("{error}"))
-}
-
-/// Loads a project that must fail and returns its errors as text.
-fn load_errors(files: &[(&str, &str)]) -> Vec<String> {
-    let dir = project(files);
-    match load(dir.path()) {
-        Err(LoadError::Invalid(issues)) => issues.iter().map(ToString::to_string).collect(),
-        other => panic!("expected validation errors, got {other:?}"),
-    }
-}
-
-fn assert_has(messages: &[String], expected: &str) {
-    assert!(
-        messages.iter().any(|m| m.contains(expected)),
-        "no message contains {expected:?}: {messages:#?}"
-    );
-}
+use common::*;
 
 #[test]
 fn loads_a_valid_project() {
@@ -147,16 +52,27 @@ fn loads_a_valid_project() {
         vec![
             MatchRule {
                 name: "same_tax_id_and_postcode".into(),
-                attributes: vec!["tax_id".into(), "postcode".into()],
+                condition: Expr::All(vec![
+                    Expr::Condition(Condition::Equal("tax_id".into())),
+                    Expr::Condition(Condition::Valid("tax_id".into())),
+                    Expr::Condition(Condition::Equal("postcode".into())),
+                ]),
                 confidence: 0.95,
+                action: RuleAction::Merge,
+                on_conflict: OnConflict::Review,
+                case_sensitive: CaseSensitive::default(),
             },
             MatchRule {
                 name: "same_email".into(),
-                attributes: vec!["email".into()],
-                confidence: 1.0,
+                condition: Expr::All(vec![Expr::Condition(Condition::Equal("email".into()))]),
+                confidence: 0.9,
+                action: RuleAction::Merge,
+                on_conflict: OnConflict::Review,
+                case_sensitive: CaseSensitive::default(),
             },
         ]
     );
+    assert_eq!(rules.rules[0].attributes(), ["tax_id", "postcode"]);
     assert_eq!(
         rules.survivorship["tax_id"],
         vec![
@@ -191,13 +107,13 @@ fn needs_at_least_one_domain() {
 #[test]
 fn reports_yaml_errors_with_the_file() {
     let errors = load_errors(&with("sources/crm.yml", "name: [unclosed\n"));
-    assert_has(&errors, "sources/crm.yml: invalid YAML");
+    assert_has(&errors, "sources/crm.yml:1:7: invalid YAML");
 }
 
 #[test]
 fn rejects_unknown_keys() {
     let errors = load_errors(&with("fita.yaml", "name: demo\nnmae: typo\n"));
-    assert_has(&errors, "fita.yaml: invalid YAML: unknown field `nmae`");
+    assert_has(&errors, "fita.yaml:2:1: invalid YAML: unknown field `nmae`");
 }
 
 #[test]
@@ -288,7 +204,7 @@ rules:
     let errors = load_errors(&with("rules/customers.yaml", rules));
     assert_has(
         &errors,
-        "rules/customers.yaml: rule \"too_sure\": confidence must be between 0 and 1",
+        "rules/customers.yaml:3:5: rule \"too_sure\": confidence must be between 0 and 1",
     );
 }
 
@@ -303,8 +219,14 @@ rules:
     when: [same(tax_id)]
 ";
     let errors = load_errors(&with("rules/customers.yaml", rules));
-    assert_has(&errors, "rule \"by_vat\": attribute \"vat\" does not exist");
-    assert_has(&errors, "rule \"made_up\": unknown function \"same\"");
+    assert_has(
+        &errors,
+        "rule \"by_vat\": \"equal(vat)\": attribute \"vat\" does not exist",
+    );
+    assert_has(
+        &errors,
+        "rule \"made_up\": \"same(tax_id)\": unknown function \"same\"",
+    );
 }
 
 #[test]
@@ -333,11 +255,16 @@ survivorship:
         &warnings,
         "rules/customers.yaml: blocking is not supported yet",
     );
-    assert_has(
-        &warnings,
-        "rule \"fuzzy_name\" is skipped, not supported yet: action review, similarity",
+    // fuzzy_name (action: review) and different_tax_id, the never_merge
+    // example of ARCHITECTURE.md, both run now.
+    assert!(
+        !warnings.iter().any(|w| w.contains("fuzzy_name")),
+        "{warnings:#?}"
     );
-    assert_has(&warnings, "rule \"different_tax_id\" is skipped, not supported yet: action never_merge, different, valid");
+    assert!(
+        !warnings.iter().any(|w| w.contains("different_tax_id")),
+        "{warnings:#?}"
+    );
     assert_has(
         &warnings,
         "survivorship of \"tax_id\": valid is not supported yet",
@@ -345,7 +272,8 @@ survivorship:
 
     let set = project.rules_of("customers").unwrap();
     let names: Vec<&str> = set.rules.iter().map(|rule| rule.name.as_str()).collect();
-    assert_eq!(names, ["same_tax_id"]);
+    assert_eq!(names, ["fuzzy_name", "different_tax_id", "same_tax_id"]);
+    assert_eq!(set.rules[0].action, RuleAction::Review);
     assert_eq!(set.survivorship["tax_id"], vec![Strategy::MostRecent]);
 }
 
@@ -400,5 +328,8 @@ fn ignores_files_that_are_not_yaml() {
 #[test]
 fn rejects_repeated_keys() {
     let errors = load_errors(&with("fita.yaml", "name: demo\nname: other\n"));
-    assert_has(&errors, "fita.yaml: invalid YAML");
+    assert_eq!(
+        errors,
+        ["fita.yaml:2:1: invalid YAML: duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable"]
+    );
 }

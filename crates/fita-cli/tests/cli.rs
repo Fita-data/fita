@@ -1,8 +1,11 @@
-//! Runs the real `fita` binary: init --demo, validate, run and export.
+//! Runs the real `fita` binary: init --demo, validate, run and export, the
+//! arguments of every command, and their help. Clap checks that the
+//! arguments of a command are consistent whenever a debug build parses
+//! them, so running each command is enough to check them all.
 
-use std::path::Path;
-use std::process::{Command, Output};
+mod common;
 
+use common::*;
 use tempfile::TempDir;
 
 /// Companies in the demo. billing has 30 records, crm 25, and 15 of them are
@@ -10,24 +13,6 @@ use tempfile::TempDir;
 const DEMO_COMPANIES: usize = 40;
 const DEMO_RECORDS: u64 = 55;
 const DEMO_DUPLICATES: u64 = 15;
-
-fn fita(args: &[&str], cwd: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_fita"))
-        .args(args)
-        .current_dir(cwd)
-        .output()
-        .expect("the fita binary runs")
-}
-
-fn ok(args: &[&str], cwd: &Path) -> String {
-    let output = fita(args, cwd);
-    assert!(
-        output.status.success(),
-        "fita {args:?} failed:\n{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap()
-}
 
 #[test]
 fn demo_runs_end_to_end() {
@@ -82,7 +67,8 @@ fn demo_runs_end_to_end() {
             "phone",
             "postcode",
             "city",
-            "members"
+            "members",
+            "links"
         ]
     );
     let rows: Vec<csv::StringRecord> = reader.records().map(Result::unwrap).collect();
@@ -174,6 +160,10 @@ fn every_command_has_help_with_examples() {
         vec!["init"],
         vec!["validate"],
         vec!["run"],
+        vec!["review"],
+        vec!["review", "list"],
+        vec!["review", "accept"],
+        vec!["review", "reject"],
         vec!["export"],
     ] {
         let mut args = command.clone();
@@ -183,5 +173,16 @@ fn every_command_has_help_with_examples() {
             help.contains("Examples:"),
             "fita {command:?} --help:\n{help}"
         );
+    }
+}
+
+#[test]
+fn export_needs_a_known_format() {
+    let dir = TempDir::new().unwrap();
+    for args in [
+        vec!["export", "customers", "--project", "p"],
+        vec!["export", "customers", "--project", "p", "--format", "xml"],
+    ] {
+        assert_eq!(fita(&args, dir.path()).status.code(), Some(2), "{args:?}");
     }
 }

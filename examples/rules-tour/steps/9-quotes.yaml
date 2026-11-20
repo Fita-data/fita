@@ -1,0 +1,6 @@
+# Step 9: a quoted text inside [...] is not valid YAML. The error says how
+# to write it.
+domain: suppliers
+rules:
+  - name: hospitals
+    when: [prefix(name, 8), contains(name, 'HOSPITAL')]

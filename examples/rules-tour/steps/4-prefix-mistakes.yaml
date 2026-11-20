@@ -1,0 +1,13 @@
+# Step 4: typical mistakes with prefix() and suffix().
+domain: suppliers
+rules:
+  - name: same_start
+    when: [prefix(name, 0), equal(city)]
+  - name: swapped
+    when: [suffix(4, email)]
+  - name: no_count
+    when: [prefix(name)]
+  - name: start_of_nothing
+    when: [prefix(name, 8), empty(name)]
+  - name: redundant
+    when: [equal(email), suffix(email, 10)]

@@ -1,0 +1,17 @@
+# Step 5: prefix() finds a company written two ways, and never_merge still
+# keeps the two companies with valid, different tax ids apart.
+domain: suppliers
+rules:
+  - name: same_tax_id
+    when: [equal(tax_id), valid(tax_id)]
+  - name: same_email
+    when: [equal(email)]
+    confidence: 0.8
+  - name: same_name_start_and_city
+    when: [prefix(name, 18), equal(city)]
+    confidence: 0.7
+  - name: different_tax_id
+    when: [different(tax_id), valid(tax_id)]
+    action: never_merge
+survivorship:
+  city: [most_frequent]

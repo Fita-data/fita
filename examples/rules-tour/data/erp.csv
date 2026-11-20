@@ -1,0 +1,9 @@
+id,cif,nombre,ciudad,correo
+1,B82135765,"Suministros Inventados, S.L.",Madrid,compras@inventados.example
+2,B00001008,Suministros Inventados SL,Madrid,compras@inventados.example
+3,B82135766,Transportes Ficticios SA,Sevilla,info@ficticios.example
+4,12345678Z,Cliente Genérico Uno,Valencia,
+5,12345678Z,Cliente Genérico Dos,Bilbao,
+6,DE123456789,Musterhandel GmbH,Berlin,kontakt@muster.example
+7,,"Talleres Ejemplares Hermanos, S.L.",Zaragoza,
+8,,"Transportes Fictisios, S.A.",Sevilla,

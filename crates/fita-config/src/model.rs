@@ -3,13 +3,19 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use fita_core::Strategy;
-use fita_normalize::AttributeType;
+use fita_core::{NormalizedRecord, Strategy};
+use fita_expr::{CaseSensitive, Expr, Key};
+use fita_normalize::{AttributeSpec, AttributeType, PackConfig};
 
+use crate::decisions::DecisionSet;
 use crate::Issue;
 
 /// Separator used by the CSV connector when none is configured.
 pub const DEFAULT_CSV_SEPARATOR: u8 = b',';
+
+/// The rule name links made by manual `accept` decisions carry in golden
+/// records and run summaries. No rule of a project may use it.
+pub const MANUAL_RULE: &str = "manual";
 
 /// A loaded and validated project.
 #[derive(Debug, Clone)]
@@ -24,6 +30,12 @@ pub struct Project {
     pub sources: Vec<Source>,
     /// Matching and survivorship rules, at most one set per domain.
     pub rules: Vec<RuleSet>,
+    /// Manual decisions, at most one set per domain. They win over every
+    /// rule on the next run.
+    pub decisions: Vec<DecisionSet>,
+    /// Packs listed in `fita.yaml`. Without a `packs` key, the one pack
+    /// bundled with `fita-pack`, with a warning.
+    pub packs: Vec<PackConfig>,
     /// Things that are valid but ignored for now, such as rule functions that
     /// are not supported yet.
     pub warnings: Vec<Issue>,
@@ -46,6 +58,13 @@ impl Project {
     /// Returns the rule set of `domain`, if it has one.
     pub fn rules_of(&self, domain: &str) -> Option<&RuleSet> {
         self.rules.iter().find(|rules| rules.domain == domain)
+    }
+
+    /// Returns the manual decisions of `domain`, if it has any.
+    pub fn decisions_of(&self, domain: &str) -> Option<&DecisionSet> {
+        self.decisions
+            .iter()
+            .find(|decisions| decisions.domain == domain)
     }
 }
 
@@ -75,6 +94,24 @@ impl Domain {
             .map(|attribute| (attribute.name.clone(), attribute.attribute_type))
             .collect()
     }
+
+    /// The attributes whose values rules compare with their case.
+    pub fn case_sensitive(&self) -> CaseSensitive {
+        CaseSensitive::new(
+            self.attributes
+                .iter()
+                .filter(|attribute| attribute.case_sensitive)
+                .map(|attribute| attribute.name.clone()),
+        )
+    }
+
+    /// Returns what normalization expects of every attribute, keyed by name.
+    pub fn attribute_specs(&self) -> BTreeMap<String, AttributeSpec> {
+        self.attributes
+            .iter()
+            .map(|attribute| (attribute.name.clone(), attribute.spec()))
+            .collect()
+    }
 }
 
 /// An attribute of a domain.
@@ -86,6 +123,21 @@ pub struct Attribute {
     pub attribute_type: AttributeType,
     /// Personal data that must never appear in logs.
     pub personal: bool,
+    /// Kinds its values must be, such as `cif`. Empty accepts any kind.
+    pub kinds: Vec<String>,
+    /// Whether rules compare its values with their case, so `Madrid` and
+    /// `MADRID` differ. Set in the domain, or else by the project.
+    pub case_sensitive: bool,
+}
+
+impl Attribute {
+    /// What normalization expects of this attribute.
+    pub fn spec(&self) -> AttributeSpec {
+        AttributeSpec {
+            attribute_type: self.attribute_type,
+            kinds: self.kinds.clone(),
+        }
+    }
 }
 
 /// A source of records for one domain.
@@ -103,6 +155,10 @@ pub struct Source {
     pub modified_at: Option<String>,
     /// Source column for each attribute, keyed by attribute name.
     pub mapping: BTreeMap<String, String>,
+    /// Pack whose country the records come from: its home pack for every
+    /// attribute type it extends, instead of the project's. Values that say
+    /// their country still go to the pack that claims them.
+    pub pack: Option<String>,
 }
 
 /// How to read a source.
@@ -130,14 +186,92 @@ pub struct RuleSet {
     pub survivorship: BTreeMap<String, Vec<Strategy>>,
 }
 
-/// A match rule whose conditions are all `equal(attribute)`: two records
-/// match when every listed attribute has the same non empty normalized value.
+/// What a rule does with two records when its conditions hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RuleAction {
+    /// Put the two records in the same golden record (`action: merge`, the
+    /// default).
+    #[default]
+    Merge,
+    /// Send the two records to the review queue instead of deciding them
+    /// (`action: review`). A person accepts or rejects the pair, and that
+    /// decision is applied on the next run, ahead of every rule.
+    Review,
+    /// Never put the two records in the same golden record, whatever other
+    /// rules say and even through other records (`action: never_merge`).
+    NeverMerge,
+}
+
+impl RuleAction {
+    /// The word this action is written with in `action:`, used to talk
+    /// about a rule without repeating "merge" for `review` too.
+    pub fn word(self) -> &'static str {
+        match self {
+            RuleAction::Merge => "merge",
+            RuleAction::Review => "review",
+            RuleAction::NeverMerge => "never_merge",
+        }
+    }
+}
+
+/// What a `never_merge` rule does with a pair a merge rule matched and it
+/// kept apart: the rules disagree, and the `never_merge` rule wins either
+/// way until a person decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OnConflict {
+    /// Send the pair to the review queue and warn (`on_conflict: review`,
+    /// the default).
+    #[default]
+    Review,
+    /// Keep the pair apart without asking anyone (`on_conflict:
+    /// keep_apart`), for rules that state a fact, such as two valid and
+    /// different tax ids. It also keeps pairs a `review` rule matched out of
+    /// the queue, and wins over a `review` rule that disagrees with it.
+    KeepApart,
+}
+
+/// A match rule: when every condition of its `when` holds for two records,
+/// its action applies to them.
+///
+/// Until blocking is supported, the matcher finds the pairs to compare with
+/// the `equal`, `prefix` and `suffix` conditions of merge and review rules,
+/// so they need at least one; rules without one are skipped with a warning
+/// when loading.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatchRule {
     /// Rule name.
     pub name: String,
-    /// Attributes that must be equal.
-    pub attributes: Vec<String>,
-    /// Confidence between 0 and 1.
+    /// The conditions of `when`, all of which must hold, as parsed by
+    /// `fita-expr`.
+    pub condition: Expr,
+    /// Confidence between 0 and 1. Merges with a higher confidence are made
+    /// first.
     pub confidence: f64,
+    /// What the rule does.
+    pub action: RuleAction,
+    /// For a `never_merge` rule, what happens when a merge rule disagrees
+    /// with it. Other rules keep the default, which they never use.
+    pub on_conflict: OnConflict,
+    /// The attributes the rule compares with their case; the others are
+    /// compared without.
+    pub case_sensitive: CaseSensitive,
+}
+
+impl MatchRule {
+    /// Attributes that must be equal, in the order they are written.
+    pub fn attributes(&self) -> Vec<&str> {
+        self.condition.equal_attributes()
+    }
+
+    /// Values both records must share, from `equal`, `prefix` and `suffix`:
+    /// the matcher finds the pairs to compare with them.
+    pub fn keys(&self) -> Vec<Key<'_>> {
+        self.condition.keys()
+    }
+
+    /// Tells whether the conditions of this rule hold for `left` and `right`.
+    pub fn matches(&self, left: &NormalizedRecord, right: &NormalizedRecord) -> bool {
+        self.condition
+            .evaluate_with(left, right, &self.case_sensitive)
+    }
 }

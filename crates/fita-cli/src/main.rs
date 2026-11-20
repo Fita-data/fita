@@ -16,6 +16,7 @@ fn main() -> ExitCode {
         Command::Init(args) => commands::init::run(&args, cli.output),
         Command::Validate(args) => commands::validate::run(&args, cli.output),
         Command::Run(args) => commands::run::run(&args, cli.output),
+        Command::Review(args) => commands::review::run(&args, cli.output),
         Command::Export(args) => commands::export::run(&args, cli.output),
     };
     match result {

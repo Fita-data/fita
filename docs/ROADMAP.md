@@ -31,7 +31,7 @@ Goal: run end to end on real sized data for one domain and reach at least 92% pr
 - [ ] Schema drift detection that puts the source in `failing`
 
 ### Normalization
-- [ ] Attribute types `tax_id`, `company_name`, `person_name`, `address`, `phone`, `email`, `iban`, `amount`, `date`, `code`, `text`
+- [ ] Attribute types `tax_id`, `company_name`, `person_name`, `address`, `phone`, `email`, `iban`, `bic`, `amount`, `date`, `code`, `text`
 - [ ] Spanish NIF, NIE and CIF check digit validation
 - [ ] Company name cleaning with legal form extraction
 - [ ] Address parsing with street type dictionary and postcode validation
@@ -50,12 +50,13 @@ Goal: run end to end on real sized data for one domain and reach at least 92% pr
 - [ ] Rule simulation against the published version
 
 ### Review, API and UI
-- [ ] Review queue with priority, claims, actions and immediate recompute
+- [x] Review queue from `review` rules and rule conflicts (`on_conflict`), with `fita review list`, `accept` and `reject` and decisions in `decisions/<domain>.yaml` applied on the next run
+- [ ] Review queue priority, claims and immediate recompute
 - [ ] REST routes for records, members, history, match, lookup, review, sources, runs and simulate
 - [ ] OpenAPI generation and API keys
 - [ ] Migration projects, blockers and crossref export
 - [ ] UI screens Records, Review, Sources, Rules, Migration and login
-- [ ] CLI `init`, `validate`, `simulate`, `run`, `serve`, `sources test`, `users`, `keys`, `migrate db`, `backup`, `export`
+- [ ] CLI `init`, `validate`, `simulate`, `run`, `review`, `serve`, `sources test`, `users`, `keys`, `migrate db`, `backup`, `export`
 
 ### Platform
 - [ ] Docker image and Linux binaries for x86_64 and aarch64

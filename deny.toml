@@ -22,3 +22,6 @@ yanked = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# fita-pack is a path dependency on ../fita-packs today (see DEVELOPMENT.md).
+# Once it becomes a git dependency, this is the only source it may come from.
+allow-git = ["https://github.com/Fita-data/fita-packs"]

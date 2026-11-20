@@ -1,0 +1,7 @@
+name: suppliers
+prefix: sup
+attributes:
+  - { name: tax_id, type: tax_id }
+  - { name: name, type: company_name, case_sensitive: true }
+  - { name: city, type: text, case_sensitive: true }
+  - { name: email, type: email, personal: true }

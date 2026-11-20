@@ -1,0 +1,19 @@
+# Step 2: the project loads, but the rules would not do what they seem to.
+# `fita validate` passes with warnings; `fita run` shows the consequences.
+domain: suppliers
+rules:
+  - name: same_email
+    when: [equal(email)]
+    confidence: 0.8
+  - name: same_tax_id
+    when: [equal(tax_id)]
+  - name: same_name_and_city
+    when: [equal(name), equal(city)]
+    confidence: 0.7
+  - name: same_name_other_tax_id
+    when: [equal(name), different(tax_id), valid(tax_id)]
+    confidence: 0.6
+  - name: keep_valid_apart
+    when: [valid(tax_id)]
+    action: never_merge
+    confidence: 0.9

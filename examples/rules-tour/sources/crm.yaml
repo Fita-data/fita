@@ -1,0 +1,5 @@
+name: crm
+domain: suppliers
+connector: { type: csv, path: data/crm.csv }
+key: crm_id
+mapping: { tax_id: nif, name: company, city: city, email: mail }

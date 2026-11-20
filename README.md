@@ -12,7 +12,7 @@ It ships as a single binary written in Rust, stores its state in PostgreSQL and 
 - **Normalize.** Cleans names, tax IDs, addresses, phones and emails with country packs. The first pack is Spain.
 - **Match.** Blocking, deterministic rules and a Fellegi-Sunter probabilistic model, then constrained clustering so that A~B and B~C never forces A=C when A and C are clearly different.
 - **Survive.** Picks the best value for each attribute with per-attribute strategies and keeps full provenance and history.
-- **Review.** Sends uncertain pairs to a review queue. Manual decisions always win over the engine.
+- **Review.** Sends uncertain pairs, and pairs where the rules disagree, to a review queue. Manual decisions are kept in git with the rules and always win over the engine.
 - **Serve.** REST API, webhooks, exports, an MCP server for AI agents and a Python SDK.
 
 ## Repository layout
@@ -33,9 +33,10 @@ Not every folder exists yet. See [docs/ROADMAP.md](docs/ROADMAP.md) for what is 
 
 ```sh
 cargo build --release
-./target/release/fita init my-project --demo
+./target/release/fita init my-project --demo      # lists and copies the Spain pack
 ./target/release/fita validate --project my-project
 ./target/release/fita run customers --project my-project
+./target/release/fita review list customers --project my-project   # pairs waiting for a person
 ./target/release/fita export customers --project my-project --format csv
 ```
 

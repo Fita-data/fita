@@ -1,6 +1,7 @@
 //! Runs a small synthetic project from disk and checks the stored result.
 //! Every name, tax id, email and phone here is made up.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -9,7 +10,7 @@ use fita_store::FileStore;
 use tempfile::TempDir;
 
 const FILES: &[(&str, &str)] = &[
-    ("fita.yaml", "name: demo\n"),
+    ("fita.yaml", "name: demo\npacks: [es@0.1]\n"),
     (
         "domains/customers.yaml",
         "\
@@ -99,8 +100,30 @@ C-4,Jose Perez,,JOSE@example.com,,
     ),
 ];
 
+/// Writes `files` with the bundled packs, as `fita init` does.
+fn write_with_packs(dir: &Path, files: &[(&str, &str)]) {
+    let packs = fita_config::bundled_packs();
+    let pack_files = packs.iter().flat_map(|pack| {
+        pack.files
+            .iter()
+            .map(|(path, content)| (path.as_str(), *content))
+    });
+    for (path, content) in pack_files.chain(files.iter().copied()) {
+        let full = dir.join(path);
+        fs::create_dir_all(full.parent().unwrap()).unwrap();
+        fs::write(full, content).unwrap();
+    }
+}
+
+/// Writes the project with the bundled packs, as `fita init` does.
 fn write_project(dir: &Path) {
-    for (path, content) in FILES {
+    let packs = fita_config::bundled_packs();
+    let pack_files = packs.iter().flat_map(|pack| {
+        pack.files
+            .iter()
+            .map(|(path, content)| (path.as_str(), *content))
+    });
+    for (path, content) in pack_files.chain(FILES.iter().copied()) {
         let full = dir.join(path);
         fs::create_dir_all(full.parent().unwrap()).unwrap();
         fs::write(full, content).unwrap();
@@ -120,8 +143,12 @@ fn runs_a_project_end_to_end() {
     assert_eq!(summary.links, 3);
     assert_eq!(summary.master_records, 4);
     assert_eq!(summary.merged_master_records, 3);
-    assert_eq!(summary.warnings.len(), 1, "{:?}", summary.warnings);
-    assert!(summary.warnings[0].contains("similar_name"));
+    // equal() on tax ids and phones without valid() is worth a warning, and
+    // similar_name is not supported yet.
+    assert_eq!(summary.warnings.len(), 3, "{:?}", summary.warnings);
+    assert!(summary.warnings[0].contains("equal(tax_id) also matches values that failed"));
+    assert!(summary.warnings[1].contains("equal(phone) also matches values that failed"));
+    assert!(summary.warnings[2].contains("similar_name"));
 
     let store = FileStore::new(dir.path());
     assert_eq!(store.source_records("customers").unwrap().len(), 7);
@@ -150,11 +177,13 @@ fn runs_a_project_end_to_end() {
     let name = &ferreteria.values["legal_name"];
     assert_eq!(name.value, "FERRETERIA INVENTADA SL");
     assert_eq!(name.source(), "billing");
-    // The crm record is newer, so its phone wins.
+    // The crm record is newer, so its phone wins, written in E.164 by the
+    // bundled pack.
     assert_eq!(
         ferreteria.values["phone"].record,
         RecordKey::new("crm", "C-1")
     );
+    assert_eq!(ferreteria.values["phone"].value, "+34600000001");
     assert_eq!(ferreteria.values["phone"].strategy, Strategy::MostRecent);
 
     // Same phone once normalized. The billing record is newer.
@@ -179,6 +208,192 @@ fn runs_a_project_end_to_end() {
     assert_eq!(alone.members, vec![RecordKey::new("crm", "C-3")]);
     assert!(alone.links.is_empty());
     assert!(!alone.values.contains_key("postcode"));
+}
+
+#[test]
+fn phones_match_in_any_format_once_the_pack_writes_them_in_e164() {
+    let dir = TempDir::new().unwrap();
+    write_project(dir.path());
+    fs::write(
+        dir.path().join("data/billing.csv"),
+        "\
+id;razon_social;nif;email;telefono;cp;actualizado
+1;Empresa Uno Inventada;;;+34 600 000 011;;2026-01-01
+2;Empresa Dos Inventada;;;+33 6 00 00 00 12;;2026-01-01
+",
+    )
+    .unwrap();
+    fs::write(
+        dir.path().join("data/crm.csv"),
+        "\
+crm_id,name,tax,mail,phone,modified
+C-1,Otro Nombre Uno,,,0034 600-000-011,2026-01-02
+C-2,Tercer Nombre Uno,,,600 00 00 11,2026-01-03
+C-3,Empresa Tres Ficticia,,,600000012,2026-01-03
+",
+    )
+    .unwrap();
+
+    let summary = fita_engine::run(dir.path(), "customers").unwrap();
+    assert_eq!(summary.master_records, 3);
+    assert_eq!(summary.merged_master_records, 1);
+    assert_eq!(summary.warnings_by_code["foreign_country"], 1);
+    // Phone warnings do not name a country.
+    assert!(summary.foreign_countries.is_empty());
+
+    let masters = FileStore::new(dir.path())
+        .master_records("customers")
+        .unwrap();
+    let merged = masters.iter().find(|m| m.members.len() > 1).unwrap();
+    assert_eq!(
+        merged.members,
+        vec![
+            RecordKey::new("billing", "1"),
+            RecordKey::new("crm", "C-1"),
+            RecordKey::new("crm", "C-2"),
+        ]
+    );
+    assert_eq!(merged.values["phone"].value, "+34600000011");
+    // The same digits with another country code are another phone.
+    let foreign = masters
+        .iter()
+        .find(|m| m.members == [RecordKey::new("billing", "2")])
+        .unwrap();
+    assert_eq!(foreign.values["phone"].value, "+33600000012");
+}
+
+#[test]
+fn bank_accounts_match_in_any_format_and_foreign_ones_only_warn() {
+    let dir = TempDir::new().unwrap();
+    let files = [
+        ("fita.yaml", "name: banks\npacks: [es@0.1]\n"),
+        (
+            "domains/suppliers.yaml",
+            "\
+name: suppliers
+prefix: sup
+attributes:
+  - { name: name, type: company_name }
+  - { name: iban, type: iban, personal: true }
+  - { name: bic, type: bic }
+",
+        ),
+        (
+            "sources/erp.yaml",
+            "\
+name: erp
+domain: suppliers
+connector: { type: csv, path: data/erp.csv, separator: ';' }
+key: id
+mapping:
+  name: name
+  iban: iban
+  bic: swift
+",
+        ),
+        (
+            "rules/suppliers.yaml",
+            "domain: suppliers\nversion: 1\nrules:\n  - name: same_iban\n    when: [equal(iban)]\n",
+        ),
+        (
+            "data/erp.csv",
+            "\
+id;name;iban;swift
+1;Proveedor Uno;ES21 2100 0001 0500 0000 0001;CAIXESBB
+2;Proveedor Uno SL;IBAN: es2121000001050000000001;caixesbbxxx
+3;Proveedor 1;2100-0001-05-0000000001;
+4;Lieferant Zwei;DE36 1001 0010 0000 0000 01;DEUTDEFF
+5;Proveedor Tres;ES50 9999 0001 4800 0000 0006;ZZZZESMM
+",
+        ),
+    ];
+    write_with_packs(dir.path(), &files);
+
+    let summary = fita_engine::run(dir.path(), "suppliers").unwrap();
+    assert_eq!(summary.master_records, 3);
+    assert_eq!(summary.merged_master_records, 1);
+    // The German IBAN and BIC only warn; the unknown bank warns on both.
+    assert_eq!(summary.warnings_by_code["foreign_country"], 2);
+    assert_eq!(summary.warnings_by_code["unknown_bank"], 2);
+    assert_eq!(summary.warnings_by_code.len(), 2);
+    // The foreign values say which country they belong to.
+    assert_eq!(
+        summary.foreign_countries,
+        BTreeMap::from([(
+            "DE".to_string(),
+            BTreeMap::from([("bic".to_string(), 1), ("iban".to_string(), 1)])
+        )])
+    );
+
+    let masters = FileStore::new(dir.path())
+        .master_records("suppliers")
+        .unwrap();
+    let merged = masters.iter().find(|m| m.members.len() > 1).unwrap();
+    assert_eq!(merged.members.len(), 3);
+    assert_eq!(merged.values["iban"].value, "ES2121000001050000000001");
+    assert_eq!(merged.values["bic"].value, "CAIXESBBXXX");
+}
+
+#[test]
+fn amounts_match_in_any_format_and_foreign_currencies_only_warn() {
+    let dir = TempDir::new().unwrap();
+    let files = [
+        ("fita.yaml", "name: money\npacks: [es@0.1]\n"),
+        (
+            "domains/suppliers.yaml",
+            "name: suppliers\nprefix: sup\nattributes:\n  - { name: name, type: company_name }\n  - { name: credit_limit, type: amount }\n",
+        ),
+        (
+            "sources/erp.yaml",
+            "name: erp\ndomain: suppliers\nconnector: { type: csv, path: data/erp.csv, separator: ';' }\nkey: id\nmapping:\n  name: name\n  credit_limit: limit\n",
+        ),
+        (
+            "rules/suppliers.yaml",
+            "domain: suppliers\nversion: 1\nrules:\n  - name: same_limit\n    when: [equal(credit_limit)]\n",
+        ),
+        (
+            "data/erp.csv",
+            "\
+id;name;limit
+1;Proveedor Uno;1.234,5 €
+2;Proveedor Uno SL;EUR 1234.50
+3;Proveedor 1;1234,50
+4;Supplier Two;USD 1,234.50
+5;Proveedor Tres;$500
+6;Proveedor Cuatro;0,125 €
+",
+        ),
+    ];
+    write_with_packs(dir.path(), &files);
+
+    let summary = fita_engine::run(dir.path(), "suppliers").unwrap();
+    // The three euro amounts are one; the dollars are another amount.
+    assert_eq!(summary.master_records, 4);
+    assert_eq!(summary.merged_master_records, 1);
+    assert_eq!(summary.warnings_by_code["foreign_currency"], 1);
+    // `$` is not used in Spain, only the code `USD`.
+    assert_eq!(summary.warnings_by_code["unknown_currency"], 1);
+    assert_eq!(summary.warnings_by_code["invalid_decimals"], 1);
+    assert_eq!(
+        summary.foreign_countries,
+        BTreeMap::from([(
+            "US".to_string(),
+            BTreeMap::from([("credit_limit".to_string(), 1)])
+        )])
+    );
+
+    let masters = FileStore::new(dir.path())
+        .master_records("suppliers")
+        .unwrap();
+    let merged = masters.iter().find(|m| m.members.len() > 1).unwrap();
+    assert_eq!(merged.members.len(), 3);
+    assert_eq!(merged.values["credit_limit"].value, "1234.50 EUR");
+    let limits: Vec<&str> = masters
+        .iter()
+        .map(|m| m.values["credit_limit"].value.as_str())
+        .collect();
+    assert!(limits.contains(&"1234.50 USD"), "{limits:?}");
+    assert!(limits.contains(&"$500"), "{limits:?}");
 }
 
 #[test]
