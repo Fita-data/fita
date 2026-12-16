@@ -59,7 +59,7 @@ fn joins_need_columns() {
         ),
         (
             "{ concat: [a], with: b }",
-            "unknown field `with`, expected one of concat, separator",
+            "unknown field `with`, expected `concat` or `separator`",
         ),
     ] {
         let source = format!(
@@ -130,7 +130,7 @@ fn country_role_mistakes() {
         ),
         (
             "  - { name: pais, type: code, role: nation }\n",
-            "unknown variant `nation`, expected one of country",
+            "unknown variant `nation`, expected `country`",
         ),
     ] {
         let domain = format!(
