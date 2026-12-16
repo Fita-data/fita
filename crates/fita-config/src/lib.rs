@@ -45,7 +45,7 @@ pub use model::{
 pub use packs::{bundled_packs, check_together, listed_pack_names, pack_functions, BundledPack};
 
 /// Where the roadmap says what is planned after 0.1.
-pub const ROADMAP_URL: &str = "https://fita-data.github.io/fita-docs/roadmap/";
+pub const ROADMAP_URL: &str = "https://docs.gathered.so/en/roadmap/";
 
 /// The warning for a documented key that fita 0.1 accepts and ignores.
 pub(crate) fn unsupported(key: &str) -> String {

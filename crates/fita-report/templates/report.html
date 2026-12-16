@@ -97,7 +97,7 @@
 {% if review %}<p>{{ t.next_review }}</p><code>fita review list {{ domain }}</code>{% endif %}
 <p>{{ t.next_explain }}</p><code>fita explain {{ domain }} {% match explain %}{% when Some(id) %}{{ id }}{% when None %}&lt;id&gt;{% endmatch %}</code>
 <p>{{ t.next_export }}</p><code>fita export {{ domain }} --format xlsx --out {{ domain }}.xlsx</code>
-<p><a href="https://fita-data.github.io/fita-docs/">{{ t.next_docs }}</a></p>
+<p><a href="https://docs.gathered.so/">{{ t.next_docs }}</a></p>
 </section>
 </main>
 <footer>{{ t.generated }} {{ version }} · {{ t.product }} · {{ date }}</footer>

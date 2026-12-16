@@ -103,7 +103,7 @@ fn the_page_loads_nothing_from_outside() {
         assert!(
             found
                 .iter()
-                .all(|text| text.starts_with("href=\"https://fita-data.github.io/fita-docs/")),
+                .all(|text| text.starts_with("href=\"https://docs.gathered.so/")),
             "{found:?}"
         );
     }

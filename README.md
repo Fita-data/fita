@@ -8,7 +8,7 @@
   <a href="https://github.com/Fita-data/fita/actions"><img alt="CI" src="https://github.com/Fita-data/fita/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://crates.io/crates/fita"><img alt="crates.io" src="https://img.shields.io/crates/v/fita"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="https://fita-data.github.io/fita-docs/"><img alt="Docs" src="https://img.shields.io/badge/docs-fita-243554"></a>
+  <a href="https://docs.gathered.so/"><img alt="Docs" src="https://img.shields.io/badge/docs-fita-243554"></a>
 </p>
 
 ![fita finding duplicates, reviewing a pair and explaining a golden record](docs/assets/demo.gif)
@@ -88,7 +88,7 @@ A rule looks like this:
   on_conflict: keep_apart
 ```
 
-Read more in the [documentation](https://fita-data.github.io/fita-docs/).
+Read more in the [documentation](https://docs.gathered.so/).
 
 ## Install
 

@@ -314,7 +314,7 @@ body.hide-values .value { filter: blur(5px); }
 <p>Decide the pairs waiting for review:</p><code>fita review list customers</code>
 <p>See why a golden record has its records:</p><code>fita explain customers &lt;id&gt;</code>
 <p>Export the golden records:</p><code>fita export customers --format xlsx --out customers.xlsx</code>
-<p><a href="https://fita-data.github.io/fita-docs/">Documentation</a></p>
+<p><a href="https://docs.gathered.so/">Documentation</a></p>
 </section>
 </main>
 <footer><generated></footer>
