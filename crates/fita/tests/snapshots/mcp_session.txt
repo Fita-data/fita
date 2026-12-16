@@ -1,0 +1,13 @@
+check_tax_id (value)
+explain (domain)
+find_by_source_id (domain, source, id)
+get_record (domain, master_id)
+get_source_ids (domain, master_id)
+list_domains ()
+list_review_items (domain)
+search_records (domain, query)
+stats (domain)
+
+search_records B00001008:
+1 golden record:
+- cus_00018 FERRETERIA LUNAVERDE SL (1 record; same tax_id)

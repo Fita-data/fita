@@ -9,6 +9,7 @@ use fita_normalize::{
 
 fn pack(validator: &str) -> PackConfig {
     PackConfig {
+        parts: Default::default(),
         name: "xx".to_string(),
         extends: BTreeMap::from([(
             AttributeType::TaxId,

@@ -1,0 +1,12 @@
+Source proveedores_nuevos (data/Proveedores Nuevos.csv), 2 row(s) read:
+  razon_social  -> legal_name (company_name), 70%: column name
+  nif           -> tax_id (tax_id), 100%: column name and 100% of values
+  iban          -> iban (iban), 100%: column name and 100% of values
+  Not mapped: codigo (an id of the row)
+  Key: codigo
+  warning: attribute "iban" (iban) is new in domain "customers" and is added to it
+Added source proveedores_nuevos to customers:
+  sources/proveedores_nuevos.yaml
+  data/Proveedores Nuevos.csv
+  domains/customers.yaml
+Next: fita sources test proveedores_nuevos

@@ -1,0 +1,52 @@
+# Publishes the Homebrew formula dist writes to Fita-data/homebrew-tap, after
+# adding the shell completions to it. release.yml calls it once the release
+# is hosted; it replaces dist's own Homebrew job, which has no completions.
+name: Publish Homebrew formula
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    runs-on: ubuntu-latest
+    env:
+      PLAN: ${{ inputs.plan }}
+    if: ${{ !fromJson(inputs.plan).announcement_is_prerelease || fromJson(inputs.plan).publish_prereleases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+          repository: Fita-data/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      - name: Fetch the formula
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: artifacts-*
+          path: Formula/
+          merge-multiple: true
+      - name: Add the completions and commit
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          for release in $(echo "$PLAN" | jq --compact-output '.releases[] | select([.artifacts[] | endswith(".rb")] | any)'); do
+            filename=$(echo "$release" | jq '.artifacts[] | select(endswith(".rb"))' --raw-output)
+            name="${filename%.rb}"
+            version=$(echo "$release" | jq .app_version --raw-output)
+            # `fita completions bash|zsh|fish` prints each script.
+            awk '{ print } /^    install_binary_aliases!$/ { print "    generate_completions_from_executable(bin/\"fita\", \"completions\")" }' \
+              "Formula/${filename}" > formula.rb && mv formula.rb "Formula/${filename}"
+            grep -q 'generate_completions_from_executable' "Formula/${filename}"
+            export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
+            brew update
+            brew style --except-cops FormulaAudit/Homepage,FormulaAudit/Desc,FormulaAuditStrict --fix "Formula/${filename}" || true
+            git add "Formula/${filename}"
+            git commit -m "${name} ${version}"
+          done
+          git push

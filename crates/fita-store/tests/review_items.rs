@@ -54,7 +54,7 @@ fn the_file_store_review_queue_survives_reopening() {
         .unwrap();
     assert!(dir
         .path()
-        .join(".fita/customers/review_items.json")
+        .join(".fita/customers/review_items.jsonl")
         .is_file());
     assert_eq!(
         FileStore::new(dir.path())

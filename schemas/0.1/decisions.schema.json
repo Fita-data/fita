@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "Decision": {
+      "additionalProperties": false,
+      "description": "One decision on a pair of records.",
+      "properties": {
+        "at": {
+          "description": "When it was decided, in RFC 3339, such as `2026-03-05T12:00:00Z`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "description": "Who decided, such as `Ana Ejemplo`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "left": {
+          "description": "A record, written `source/id`, such as `crm/C-4`.",
+          "type": "string"
+        },
+        "note": {
+          "description": "Why, in the words of the person who decided.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "right": {
+          "description": "The other record.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule that sent the pair to review, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verdict": {
+          "description": "`accept` or `reject`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "right",
+        "verdict"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/decisions.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Manual decisions on pairs of records: `decisions/<domain>.yaml`.",
+  "properties": {
+    "decisions": {
+      "description": "The decisions. They win over every rule.",
+      "items": {
+        "$ref": "#/$defs/Decision"
+      },
+      "type": "array"
+    },
+    "domain": {
+      "description": "Domain the decisions are for.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "domain"
+  ],
+  "title": "Fita decisions (decisions/*.yaml)",
+  "type": "object"
+}

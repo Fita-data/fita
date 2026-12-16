@@ -96,6 +96,7 @@ pub fn decide(
         rule: None,
         decided_at: None,
         note: None,
+        decided_by: None,
     }
 }
 

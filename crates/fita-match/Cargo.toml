@@ -3,11 +3,18 @@ name = "fita-match"
 description = "Matching and clustering for Fita"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-match"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "deduplication", "record-linkage", "matching"]
+categories = ["algorithms"]
 
 [dependencies]
+rayon.workspace = true
 fita-config.workspace = true
 fita-core.workspace = true
 

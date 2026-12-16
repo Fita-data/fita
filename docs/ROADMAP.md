@@ -1,122 +1,58 @@
 # Roadmap
 
-Work is grouped in three versions. Each item is a unit that fits in one pull request or a short series. Check an item only when it is merged with tests and docs.
+fita 0.1 is a command-line tool: one binary that reads files and PostgreSQL tables, finds the records that are the same company or person, and builds golden records you can explain, review and export. This page says what works today and what comes next. There are no dates: a version is out when it is ready. Tell us what you need in [Discussions](https://github.com/Fita-data/fita/discussions).
 
-## v0.1, a working engine for customers and suppliers in Spain
+## What works today (0.1)
 
-Goal: run end to end on real sized data for one domain and reach at least 92% precision on the benchmark.
+**Sources**
+- CSV and other delimited files, with the encoding (UTF-8, Windows-1252, Latin-1) and the separator detected.
+- Excel and OpenDocument sheets (`.xlsx`, `.xlsm`, `.xls`, `.ods`), with the sheet and header row chosen.
+- PostgreSQL tables, views and queries, read only, with TLS. `fita sources grant` prints the SQL for a read-only role.
+- `fita init --from` and `fita sources add` suggest the mapping of each column and starter rules.
 
-### Foundations
-- [x] Cargo workspace with `fita-core`, `fita-config`, `fita-connect`, `fita-normalize`, `fita-match`, `fita-survive`, `fita-store`, `fita-engine`, `fita-cli`
-- [ ] CI with fmt, clippy, tests and cargo-deny
-- [ ] Replace `chrono` with `jiff` or `time` (RUSTSEC-2026-0543, ignored in `deny.toml` until then)
-- [ ] ADRs 0001 to 0005
-- [ ] PostgreSQL schema and sqlx migrations, temporal tables with exclusion constraints
-- [x] In-memory store implementing the storage traits, for tests
-- [ ] Job queue with `SKIP LOCKED`, heartbeats and idempotent retries
-- [ ] Process roles `api`, `worker` and `scheduler`
+**Normalization**
+- Attribute types `tax_id`, `company_name`, `person_name`, `address`, `phone`, `email`, `iban`, `bic`, `amount`, `date`, `code` and `text`.
+- Country packs for Spain (`es`: NIF, NIE and CIF check digits, legal forms, street types in Spanish, Catalan, Galician and Basque, postcodes and provinces, phones, IBAN) and the United States (`us`: phones, amounts and dates).
+- Derived parts such as `legal_name.core`, `legal_name.legal_form`, `address.postcode` and `email.domain`, usable in rules.
 
-### Configuration and rules
-- [ ] Project loader with JSON Schema validation and errors with line and column
-- [ ] `fita-expr` parser and evaluator for rule conditions
-- [ ] Published versions stored in `config_revision` with the git commit
+**Matching and golden records**
+- Rules in YAML with 12 functions (`equal`, `different`, `empty`, `valid`, `prefix`, `suffix`, `contains`, `in_list`, `similarity`, `jaro_winkler`, `token_set`, `levenshtein`), confidence, `review` and `never_merge`.
+- Constrained clustering: two records with different valid tax ids are never in the same golden record, even through a chain of links.
+- Survivorship per attribute (`source`, `valid`, `most_recent`, `most_frequent`, `longest`, `first_non_empty`), with the source of every value.
+- Stable golden record ids across runs, with redirections when two are joined.
+- 1 million records in about 14 s and 1.5 GB on a laptop.
 
-### Ingestion
-- [ ] CSV connector with encoding and separator detection
-- [ ] Excel connector with sheet and header row selection
-- [ ] Airbyte protocol runner for Docker and Podman
-- [ ] Native PostgreSQL, Oracle, SQL Server and MySQL connectors (table, view or SQL query)
-- [ ] Read only permission script for each database engine
-- [ ] Full and incremental loads, change detection by hash, soft deletes
-- [ ] Column mapping suggestion and 500 row test run
-- [ ] Schema drift detection that puts the source in `failing`
+**Working with the result**
+- `fita explain`: why a golden record has each value, why two records are (or are not) the same.
+- `fita review`: a terminal screen to accept or reject uncertain pairs; decisions are YAML in git and always win.
+- `fita diagnose`: a one-file HTML report on duplicates, invalid and placeholder tax ids, shared bank accounts and empty fields, and the same as JSON.
+- `fita export`: CSV, JSON, JSON Lines, Parquet, Excel and the tables of [fita-dbt](https://github.com/Fita-data/fita-dbt).
+- `fita mcp`: a read-only MCP server over stdio for Claude and other agents, with personal values masked.
+- `fita validate`, `fita sources test`, `fita completions` and JSON output with `schema_version` for scripts.
 
-### Normalization
-- [ ] Attribute types `tax_id`, `company_name`, `person_name`, `address`, `phone`, `email`, `iban`, `bic`, `amount`, `date`, `code`, `text`
-- [ ] Spanish NIF, NIE and CIF check digit validation
-- [ ] Company name cleaning with legal form extraction
-- [ ] Address parsing with street type dictionary and postcode validation
-- [ ] Golden and property tests for every normalizer
+**Quality**
+- [fita-bench](https://github.com/Fita-data/fita-bench): synthetic data, a scorer and a comparison with Splink. Every pull request is checked against it.
+- Binaries for macOS, Linux and Windows, Homebrew, shell and PowerShell installers, a Docker image and crates.io.
 
-### Matching and survivorship
-- [x] Exact match and plain union-find (first end to end path)
-- [ ] Blocking with size limit, warnings and split
-- [ ] Similarity functions and comparison levels per type
-- [ ] Ordered deterministic rules with `never_merge`
-- [ ] Fellegi-Sunter model with `u` from random pairs and EM for `m`
-- [ ] Constrained clustering with cannot-link
-- [ ] Stable ids and `master_redirect`
-- [ ] All survivorship strategies and pinned values
-- [ ] History and undo on temporal tables
-- [ ] Rule simulation against the published version
+## 0.2: a server
 
-### Review, API and UI
-- [x] Review queue from `review` rules and rule conflicts (`on_conflict`), with `fita review list`, `accept` and `reject` and decisions in `decisions/<domain>.yaml` applied on the next run
-- [ ] Review queue priority, claims and immediate recompute
-- [ ] REST routes for records, members, history, match, lookup, review, sources, runs and simulate
-- [ ] OpenAPI generation and API keys
-- [ ] Migration projects, blockers and crossref export
-- [ ] UI screens Records, Review, Sources, Rules, Migration and login
-- [ ] CLI `init`, `validate`, `simulate`, `run`, `review`, `serve`, `sources test`, `users`, `keys`, `migrate db`, `backup`, `export`
+- An HTTP API to look up, match and explain records from other applications.
+- PostgreSQL as the working store, so several people and processes share one state.
+- Incremental runs that only read what changed.
+- History of every golden record over time.
 
-### Platform
-- [ ] Docker image and Linux binaries for x86_64 and aarch64
-- [ ] Required TLS, four roles and hash chained audit log
-- [ ] Synthetic benchmark of 50,000 records running on every pull request
-- [ ] Integration tests with real PostgreSQL
+## 0.3: smarter matching, more sources
 
-## v1.0, ready for production in a mid sized company
+- A probabilistic model (Fellegi-Sunter) trained on your review decisions, next to the rules.
+- Configurable blocking, `any: [...]` in rules, phonetic and distance comparisons.
+- Connectors for MySQL, SQL Server and Oracle.
+- More country packs. Portugal, France and Germany are the first candidates; see [fita-packs](https://github.com/Fita-data/fita-packs) to help.
 
-### Sources and data
-- [ ] MariaDB, IBM Db2 and IBM i, SAP HANA and generic ODBC connectors
-- [ ] Change capture for PostgreSQL (logical replication) and SQL Server
-- [ ] Read windows and connection limits per source
-- [ ] Any connector from the Airbyte catalog
-- [ ] WebAssembly packs
-- [ ] Transactional sources for payment issue detectors
-- [ ] Reference data catalogs and code crosswalks
-- [ ] Optional geocoding
+## Later
 
-### Engine
-- [ ] Incremental runs in minutes on 10 million records
-- [ ] Accuracy measurement on every run and hold when precision drops
-- [ ] Model re-estimation from manual decisions
-- [ ] Rule suggestions from repeated decisions
+- A web interface for review and data quality, with login and roles.
+- Tax id checks against public registries (AEAT, VIES).
+- Webhooks and a Python SDK.
+- Change capture from databases and any source of the Airbyte catalog.
 
-### Issues and fiscal
-- [ ] Issue detectors with visible impact calculation
-- [ ] Tax id checks against AEAT and VIES with cache
-- [ ] Readiness indicators
-- [ ] `fita diagnose` with PDF and JSON report
-
-### Output
-- [ ] Signed webhooks with retries
-- [ ] Export to views, Parquet and Airbyte destinations
-- [ ] MCP server (stdio and HTTP) with read tools
-- [ ] Notifications by email, Teams and Slack
-- [ ] Excel export and import of corrections
-
-### UI, SDK and platform
-- [ ] Issues, Access and Settings screens
-- [ ] UI in English and Spanish, live updates with SSE, WCAG 2.2 AA
-- [ ] Python SDK wheels for Linux, macOS and Windows
-- [ ] OpenID Connect and SAML login
-- [ ] Helm chart, metrics, traces and dashboards
-- [ ] Zero downtime upgrades and `fita erase`
-- [ ] SBOM, signed images and vulnerability policy
-
-## v2.0, the complete MDM
-
-- [ ] Configurable relationships, cycle free hierarchies and temporal relationships
-- [ ] Materials and products domain with units and equivalences
-- [ ] Portugal, France and Germany packs
-- [ ] Change capture for Oracle, MySQL, MariaDB and IBM i
-- [ ] Field level permissions and masking for users and consumers
-- [ ] Multi level approvals and segregation of duties
-- [ ] Field level encryption with the customer key manager
-- [ ] SCIM provisioning and audit export to SIEM
-- [ ] Approved writeback to Salesforce, SAP and Dynamics with conflict control
-- [ ] `propose_correction` MCP tool
-- [ ] Load files for SAP Migration Cockpit
-- [ ] Hierarchies and Quality screens
-- [ ] 10 million record benchmark and sizing guide
+What is listed under a version can move. What is not in "What works today" does not exist yet, whatever an older document says.

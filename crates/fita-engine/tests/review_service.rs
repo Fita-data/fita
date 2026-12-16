@@ -6,12 +6,12 @@ mod common;
 
 use std::path::Path;
 
-use chrono::{DateTime, TimeZone, Utc};
 use common::*;
 use fita_config::{DecisionError, DecisionFiles};
 use fita_core::{Decision, DecisionLog, RecordKey, Store, StoreError, Verdict};
 use fita_engine::{Clock, ReviewError, ReviewService, ReviewTarget};
 use fita_store::MemoryStore;
+use jiff::Timestamp;
 
 /// A decision log that keeps decisions in memory, or fails every write.
 #[derive(Default)]
@@ -33,10 +33,10 @@ impl DecisionLog for MemoryLog {
     }
 }
 
-struct FixedClock(DateTime<Utc>);
+struct FixedClock(Timestamp);
 
 impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
+    fn now(&self) -> Timestamp {
         self.0
     }
 }
@@ -191,7 +191,7 @@ fn naming_a_queued_pair_by_its_records_keeps_its_rule() {
 fn the_decision_is_dated_by_the_clock_and_written_once() {
     let (dir, store) = after_one_run();
     let project = fita_config::load(dir.path()).unwrap();
-    let at = Utc.with_ymd_and_hms(2026, 3, 5, 12, 0, 0).unwrap();
+    let at = "2026-03-05T12:00:00Z".parse::<Timestamp>().unwrap();
     let clock = FixedClock(at);
     let mut log = MemoryLog::default();
     let decision = ReviewService::new(&project, &store)

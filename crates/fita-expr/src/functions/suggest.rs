@@ -3,10 +3,7 @@
 
 /// The candidate closest to `name`, if it is close enough to be a likely
 /// typo: the same name in other case, or a few characters away.
-pub(crate) fn closest<'a>(
-    name: &str,
-    candidates: impl IntoIterator<Item = &'a str>,
-) -> Option<String> {
+pub fn closest<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<String> {
     let wanted: Vec<char> = name.to_lowercase().chars().collect();
     // A third of the name, at least 1 and at most 3 edits.
     let limit = (wanted.len() / 3).clamp(1, 3);

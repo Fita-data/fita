@@ -1,6 +1,6 @@
 //! Functions that packs can name, given by whoever wires the packs in.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -41,6 +41,7 @@ pub struct Functions {
     normalizers: BTreeMap<String, Normalizer>,
     validators: BTreeMap<String, DeclaredValidator>,
     claims: BTreeMap<String, Claim>,
+    free_email_domains: BTreeSet<String>,
 }
 
 impl Functions {
@@ -71,6 +72,21 @@ impl Functions {
             kinds: kinds.into_iter().map(Into::into).collect(),
         };
         self.validators.insert(name.into(), declared);
+    }
+
+    /// Adds domains of free email providers, such as `gmail.com`, for the
+    /// derived attribute `email.is_free`.
+    pub fn add_free_email_domains<D: AsRef<str>>(&mut self, domains: impl IntoIterator<Item = D>) {
+        self.free_email_domains.extend(
+            domains
+                .into_iter()
+                .map(|domain| domain.as_ref().trim().to_lowercase()),
+        );
+    }
+
+    /// Domains of free email providers.
+    pub(crate) fn free_email_domains(&self) -> &BTreeSet<String> {
+        &self.free_email_domains
     }
 
     /// Adds a claim called `name`, replacing any with the same name.

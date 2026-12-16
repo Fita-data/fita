@@ -1,0 +1,26 @@
+[package]
+name = "fita-tui"
+description = "The terminal review screen of Fita"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-tui"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "tui", "review"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+crossterm.workspace = true
+fita-config.workspace = true
+fita-core.workspace = true
+fita-engine.workspace = true
+fita-expr.workspace = true
+ratatui.workspace = true
+
+[dev-dependencies]
+fita-store.workspace = true
+tempfile.workspace = true

@@ -3,8 +3,8 @@
 
 mod common;
 
-use chrono::{TimeZone, Utc};
 use fita_core::{RecordKey, RecordPair, Verdict};
+use jiff::Timestamp;
 
 use common::*;
 
@@ -47,7 +47,7 @@ decisions:
     assert_eq!(found.rule.as_deref(), Some("same_name"));
     assert_eq!(
         found.decided_at,
-        Some(Utc.with_ymd_and_hms(2026, 1, 5, 10, 0, 0).unwrap())
+        Some("2026-01-05T10:00:00Z".parse::<Timestamp>().unwrap())
     );
     assert_eq!(found.note.as_deref(), Some("confirmed by phone"));
 }

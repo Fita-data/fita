@@ -1,0 +1,30 @@
+┌ fita · customers · review ─────────────────────────────────────────────────── 1 of 3 · 3 pending ┐
+│Rule: same_city   confidence 0.90   8142c4d01a5c                                                  │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│billing/3                                       │crm/C-3                                          │
+│tax_id     B00001008                            │tax_id     —                                     │
+│legal_name PANADERIA PENALISA SA                │legal_name PANADERIA PENALISA SA                 │
+│postcode   08201                                │postcode   08202                                 │
+│emai┌ Keys ──────────────────────────────────────────────────────────────────────────────────┐    │
+│    │a  y    same entity: they join on the next run                                          │    │
+│    │r  x    different entities: they stay apart                                             │    │
+│    │s  →    skip: the pair stays pending                                                    │    │
+│    │←       back to the previous pair                                                       │    │
+│    │n       write a note for the next decision                                              │    │
+│    │u       undo the last decision of this session                                          │    │
+│    │e       explain the pair: every rule on it                                              │    │
+│    │/       filter by rule or by text in the values                                         │    │
+│    │v       values as read or normalized                                                    │    │
+│    │m       show or mask personal data                                                      │    │
+│    │?       this help                                                                       │    │
+│    │q  Esc  quit; then run fita run to apply the decisions                                  │    │
+│    │                                                                                        │    │
+│    │Each decision is written at once to decisions/<domain>.yaml.                            │    │
+│    └────────────────────────────────────────────────────────────────────────────────────────┘    │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│Why: equal(legal_name): PANADERIA PENALISA SA = PANADERIA PENALISA SA ✓                           │
+│Would join golden records cus_00412 (2 records) and cus_00977 (1 record)                          │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│                                                                                                  │
+│[a] same  [r] different  [s] skip  [n] note  [u] undo  [e] explain  [?] help  [q] quit            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘

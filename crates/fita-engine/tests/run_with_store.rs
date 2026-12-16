@@ -72,7 +72,8 @@ fn runs_and_saves_into_the_store() {
     let mut store = MemoryStore::new();
 
     let summary = run_with_store(&project, "suppliers", &mut store).unwrap();
-    assert_eq!(summary.sources, 1);
+    assert_eq!(summary.source_count, 1);
+    assert_eq!(summary.sources.len(), 1);
     assert_eq!(summary.source_records, 3);
     assert_eq!(summary.rules, 1);
     assert_eq!(summary.links, 1);
@@ -133,7 +134,8 @@ fn source_errors_name_the_source_and_store_nothing() {
 fn a_domain_without_sources_produces_nothing() {
     let (_dir, project) = project(&[("fita.yaml", SETTINGS), ("domains/suppliers.yaml", DOMAIN)]);
     let summary = run_with_store(&project, "suppliers", &mut MemoryStore::new()).unwrap();
-    assert_eq!(summary.sources, 0);
+    assert_eq!(summary.source_count, 0);
+    assert!(summary.sources.is_empty());
     assert_eq!(summary.master_records, 0);
 }
 
@@ -161,11 +163,17 @@ id,cif,nombre
     assert_eq!(
         summary.warnings_by_code,
         BTreeMap::from([
-            ("invalid_check_digit".to_string(), 2),
-            ("placeholder".to_string(), 1),
-            ("unknown_format".to_string(), 1),
+            ("W_INVALID_CHECK_DIGIT".to_string(), 2),
+            ("W_PLACEHOLDER".to_string(), 1),
+            ("W_UNKNOWN_FORMAT".to_string(), 1),
         ])
     );
+    // Up to three examples of each code, in the order the records were read.
+    let placeholder = &summary.warning_examples["W_PLACEHOLDER"];
+    assert_eq!(placeholder.len(), 1);
+    assert_eq!(placeholder[0].record, "erp/6");
+    assert_eq!(placeholder[0].attribute, "tax_id");
+    assert_eq!(placeholder[0].value.as_deref(), Some("00000000T"));
     let normalized = store.normalized_records("suppliers").unwrap();
     assert_eq!(normalized[1].value("tax_id"), Some("B82135766"));
     assert_eq!(summary.merged_master_records, 1);
@@ -195,8 +203,8 @@ extends:
     assert_eq!(
         summary.warnings_by_code,
         BTreeMap::from([
-            ("invalid_check_digit".to_string(), 1),
-            ("unknown_format".to_string(), 1),
+            ("W_INVALID_CHECK_DIGIT".to_string(), 1),
+            ("W_UNKNOWN_FORMAT".to_string(), 1),
         ])
     );
     let normalized = store.normalized_records("suppliers").unwrap();
@@ -231,6 +239,47 @@ attributes:
     let summary = run_with_store(&project, "suppliers", &mut MemoryStore::new()).unwrap();
     assert_eq!(
         summary.warnings_by_code,
-        BTreeMap::from([("unexpected_kind".to_string(), 2)])
+        BTreeMap::from([("W_UNEXPECTED_KIND".to_string(), 2)])
     );
+}
+
+#[test]
+fn config_and_reader_accept_the_same_encodings() {
+    assert_eq!(fita_config::ENCODINGS, fita_connect::KNOWN_ENCODINGS);
+}
+
+#[test]
+fn examples_of_personal_attributes_are_masked() {
+    let mut files = base_files();
+    files.retain(|(path, _)| *path != "erp.csv" && *path != "domains/suppliers.yaml");
+    files.push((
+        "domains/suppliers.yaml",
+        "\
+name: suppliers
+prefix: sup
+attributes:
+  - { name: tax_id, type: tax_id, personal: true }
+  - { name: name, type: company_name }
+",
+    ));
+    files.push((
+        "erp.csv",
+        "\
+id,cif,nombre
+1,12345678A,Juana Inventada
+2,12345678B,Luis Ficticio
+3,12345678C,Ana Supuesta
+4,12345678D,Eva Imaginaria
+",
+    ));
+    let (_dir, project) = project(&files);
+    let summary = run_with_store(&project, "suppliers", &mut MemoryStore::new()).unwrap();
+    let total: u64 = summary.warnings_by_code.values().sum();
+    assert!(total >= 4, "{:?}", summary.warnings_by_code);
+    for examples in summary.warning_examples.values() {
+        assert!(examples.len() <= 3);
+        for example in examples {
+            assert_eq!(example.value.as_deref(), Some("1***"), "{example:?}");
+        }
+    }
 }

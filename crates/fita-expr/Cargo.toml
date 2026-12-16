@@ -3,13 +3,20 @@ name = "fita-expr"
 description = "The rule expression language of Fita: parser and evaluator"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-expr"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "rules", "matching"]
+categories = ["parser-implementations", "text-processing"]
 
 [dependencies]
 fita-core.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-chrono.workspace = true
+jiff.workspace = true

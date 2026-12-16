@@ -18,6 +18,10 @@ use crate::{Issue, LoadError};
 
 pub(crate) const SETTINGS_FILE: &str = "fita.yaml";
 
+/// Largest group of records sharing a rule's key compared pair by pair,
+/// when `fita.yaml` does not set `max_block_size`.
+pub const DEFAULT_MAX_BLOCK_SIZE: usize = 5_000;
+
 /// What the YAML parser says about a quoted text followed by more text, as
 /// `'HOSPITAL')` in `[contains(name, 'HOSPITAL')]`. If its wording changes,
 /// the hint below is no longer added, and a test says so.
@@ -44,10 +48,15 @@ pub fn load(root: &Path) -> Result<Project, LoadError> {
         errors: Vec::new(),
         warnings: Vec::new(),
         case_sensitive: false,
+        countries: crate::Countries::default(),
     };
 
     let settings = loader.load_settings();
     let name = settings.as_ref().map(|settings| settings.name.clone());
+    let max_block_size = settings
+        .as_ref()
+        .and_then(|settings| settings.max_block_size)
+        .map_or(DEFAULT_MAX_BLOCK_SIZE, |size| size as usize);
     loader.case_sensitive = settings
         .as_ref()
         .is_some_and(|settings| settings.case_sensitive);
@@ -59,6 +68,9 @@ pub fn load(root: &Path) -> Result<Project, LoadError> {
         None => Vec::new(),
     };
     let packs_loaded = name.is_some() && loader.errors.len() == errors_before_packs;
+    for bundled in crate::packs::bundled().into_iter().flatten() {
+        loader.countries.add_names(&bundled);
+    }
     // Errors in the packs are already reported; then kinds are not checked.
     let pack_set = PackSet::new(&packs, &pack_functions())
         .ok()
@@ -92,7 +104,10 @@ pub fn load(root: &Path) -> Result<Project, LoadError> {
         rules,
         decisions,
         packs,
+        countries: loader.countries,
         warnings: loader.warnings,
+        config_hash: crate::hash::config_hash(root),
+        max_block_size,
     })
 }
 
@@ -102,6 +117,8 @@ struct Loader<'a> {
     warnings: Vec<Issue>,
     /// The project's choice for attributes that do not set `case_sensitive`.
     case_sensitive: bool,
+    /// The countries of the packs loaded so far.
+    countries: crate::Countries,
 }
 
 impl Loader<'_> {
@@ -110,7 +127,19 @@ impl Loader<'_> {
     }
 
     fn warning(&mut self, path: &Path, message: impl Into<String>) {
-        self.warnings.push(Issue::new(path, message));
+        self.warnings
+            .push(Issue::new(path, message).with_code("config_warning"));
+    }
+
+    /// A warning with its own code.
+    fn warning_coded(&mut self, path: &Path, code: &'static str, message: impl Into<String>) {
+        self.warnings
+            .push(Issue::new(path, message).with_code(code));
+    }
+
+    /// The warning for a documented `key` that 0.1 accepts and ignores.
+    fn unsupported(&mut self, path: &Path, key: &str) {
+        self.warning_coded(path, "unsupported_key", crate::unsupported(key));
     }
 
     /// An error at `place` in the file, or about the whole file without one.
@@ -120,7 +149,8 @@ impl Loader<'_> {
 
     /// A warning at `place` in the file, or about the whole file without one.
     fn warning_at(&mut self, path: &Path, place: Option<Place>, message: impl Into<String>) {
-        self.warnings.push(issue_at(path, place, message));
+        self.warnings
+            .push(issue_at(path, place, message).with_code("config_warning"));
     }
 
     /// Reads and parses one YAML file. `path` is relative to the project.
@@ -152,12 +182,20 @@ impl Loader<'_> {
                 } else {
                     ""
                 };
-                self.errors.push(Issue::at(
-                    path,
-                    place.map(|(line, _)| line),
-                    place.map(|(_, column)| column),
-                    format!("invalid YAML: {message}{hint}"),
-                ));
+                let code = if message.contains("unknown field") {
+                    "unknown_key"
+                } else {
+                    "invalid_yaml"
+                };
+                self.errors.push(
+                    Issue::at(
+                        path,
+                        place.map(|(line, _)| line),
+                        place.map(|(_, column)| column),
+                        format!("invalid YAML: {message}{hint}"),
+                    )
+                    .with_code(code),
+                );
                 None
             }
         }
@@ -205,7 +243,13 @@ impl Loader<'_> {
             self.error(path, "name must not be empty");
         }
         if settings.working_store.is_some() {
-            self.warning(path, "working_store is not supported yet and is ignored");
+            self.unsupported(path, "working_store");
+        }
+        if settings.max_block_size.is_some_and(|size| size < 2) {
+            self.error(
+                path,
+                "max_block_size must be 2 or more: a group is compared pair by pair",
+            );
         }
         Some(settings)
     }

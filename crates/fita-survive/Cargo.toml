@@ -3,12 +3,18 @@ name = "fita-survive"
 description = "Survivorship and golden record values for Fita"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-survive"
+readme = "README.md"
+keywords = ["mdm", "golden-record", "survivorship", "data-quality"]
+categories = ["data-structures"]
 
 [dependencies]
 fita-core.workspace = true
 
 [dev-dependencies]
-chrono.workspace = true
+jiff.workspace = true

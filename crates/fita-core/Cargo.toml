@@ -3,14 +3,22 @@ name = "fita-core"
 description = "Domain types, ids, errors and storage traits for Fita"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-core"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "golden-record", "data-quality"]
+categories = ["data-structures"]
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 serde.workspace = true
+strum.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+strum.workspace = true

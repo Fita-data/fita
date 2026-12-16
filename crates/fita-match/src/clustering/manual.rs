@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use fita_core::{Decision, NormalizedRecord, RecordKey, Verdict};
+use fita_core::{Decision, RecordKey, RecordView, Verdict};
 
 use super::constraints::Rejections;
 
@@ -15,7 +15,7 @@ pub(crate) struct ManualDecisions {
 }
 
 impl ManualDecisions {
-    pub(crate) fn new(records: &[NormalizedRecord], decisions: &[Decision]) -> Self {
+    pub(crate) fn new(records: &[&dyn RecordView], decisions: &[Decision]) -> Self {
         let mut manual = Self {
             accepted: Vec::new(),
             rejections: Rejections::default(),
@@ -26,7 +26,7 @@ impl ManualDecisions {
         let position: HashMap<&RecordKey, usize> = records
             .iter()
             .enumerate()
-            .map(|(index, record)| (&record.key, index))
+            .map(|(index, record)| (record.key(), index))
             .collect();
         for decision in decisions {
             let (Some(&left), Some(&right)) = (

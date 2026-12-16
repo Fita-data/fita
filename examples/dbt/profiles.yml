@@ -1,0 +1,8 @@
+# DuckDB in a file of this folder. Run dbt with --profiles-dir . to use it.
+fita_example:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: fita_example.duckdb
+      threads: 4

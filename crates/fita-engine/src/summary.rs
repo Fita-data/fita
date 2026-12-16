@@ -10,7 +10,9 @@ pub struct RunSummary {
     /// Domain that was run.
     pub domain: String,
     /// Number of sources read.
-    pub sources: usize,
+    pub source_count: usize,
+    /// What reading each source found, in the order they were read.
+    pub sources: Vec<crate::SourceReport>,
     /// Number of records read from every source.
     pub source_records: usize,
     /// Number of match rules applied.
@@ -38,9 +40,19 @@ pub struct RunSummary {
     pub review: ReviewSummary,
     /// Project warnings, such as rules skipped because they are not supported yet.
     pub warnings: Vec<String>,
+    /// The sources read when the run was limited to some (`--source`).
+    /// Empty when every source of the domain was read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub only_sources: Vec<String>,
+    /// Time each phase took, in milliseconds.
+    pub timings_ms: Timings,
     /// Number of values with each normalization warning code, such as
-    /// `invalid_check_digit`. Codes that did not occur are left out.
+    /// `W_INVALID_CHECK_DIGIT`. Codes that did not occur are left out. See
+    /// [`fita_core::WarningCode`].
     pub warnings_by_code: BTreeMap<String, u64>,
+    /// Up to three values with each warning code, the first in the order
+    /// the records were read.
+    pub warning_examples: BTreeMap<String, Vec<WarningExample>>,
     /// Number of values that belong to another country than the packs', by
     /// country and then attribute, such as `DE: { iban: 3 }`. A country here
     /// is one the project has no pack for.
@@ -49,6 +61,43 @@ pub struct RunSummary {
     /// as `us: { phone: 2 }`: the home pack of their source, or the pack that
     /// claimed them.
     pub values_by_pack: BTreeMap<String, BTreeMap<String, u64>>,
+    /// What the run did to the golden record ids of the run before.
+    pub ids: crate::IdCounts,
+}
+
+/// Time each phase of a run took, in milliseconds. Reading and normalizing
+/// go a chunk of records at a time, so `read` is the time of the reading
+/// and writing between the normalizing; `compare` includes grouping the
+/// linked records, and `cluster` is giving the groups their ids.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Timings {
+    /// Reading the sources and saving their records.
+    pub read: u64,
+    /// Normalizing and validating the values.
+    pub normalize: u64,
+    /// Comparing the records with the rules and joining the linked ones.
+    pub compare: u64,
+    /// Giving each group of records its golden record id.
+    pub cluster: u64,
+    /// Choosing the values of the golden records and saving them.
+    pub survive: u64,
+    /// Saving the rest and putting the result in place. `None` in the
+    /// summary saved under `.fita/`, which is written during it.
+    pub write: Option<u64>,
+    /// The whole run.
+    pub total: u64,
+}
+
+/// A value with a warning, as an example in the summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WarningExample {
+    /// The record, as `source/id`.
+    pub record: String,
+    /// The attribute of the value.
+    pub attribute: String,
+    /// The value as read, masked if the attribute is `personal`. `None`
+    /// when the warning is about an attribute the source has no value for.
+    pub value: Option<String>,
 }
 
 /// Values a rule with `valid(x)` could not use because they are not valid.
@@ -58,7 +107,7 @@ pub struct NotValid {
     /// these records, rather than not merge them.
     pub never_merge: bool,
     /// Values that are not valid, by attribute and warning code
-    /// (`not_checked` when no validator ran on the value). A value with
+    /// (`W_NOT_CHECKED` when no validator ran on the value). A value with
     /// several warnings counts once per code.
     pub values: BTreeMap<String, BTreeMap<String, u64>>,
 }

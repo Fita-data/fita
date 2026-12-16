@@ -1,6 +1,6 @@
 //! Running `in_list` on two records.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::InList;
 use crate::expr::same_text;
@@ -10,8 +10,8 @@ use crate::CaseSensitive;
 /// Tells whether `in_list` holds for `left` and `right`.
 pub(super) fn evaluate(
     in_list: &InList,
-    left: &NormalizedRecord,
-    right: &NormalizedRecord,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
     case: &CaseSensitive,
 ) -> bool {
     let exact = case.contains(in_list.attribute);

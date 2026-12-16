@@ -1,0 +1,218 @@
+{
+  "$defs": {
+    "Concat": {
+      "additionalProperties": false,
+      "description": "Columns joined into one value.",
+      "properties": {
+        "concat": {
+          "description": "The columns, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "separator": {
+          "description": "What goes between two values. A space when left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "concat"
+      ],
+      "type": "object"
+    },
+    "Connector": {
+      "additionalProperties": false,
+      "description": "Where and how to read the records of a source.",
+      "properties": {
+        "encoding": {
+          "description": "Text encoding of a CSV file, such as `windows-1252`. Detected when\nleft out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fetch_size": {
+          "description": "PostgreSQL rows fetched at a time. 5000 when left out.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "header_row": {
+          "description": "Row with the column names, from 1. For a CSV file, 1 when left out;\nfor a workbook, the first row with two or more values.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "File to read, relative to the project folder.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "query": {
+          "description": "PostgreSQL query to read instead of a table. Starts with `select` or\n`with`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quote": {
+          "description": "Quote character of a CSV file. `\"` when left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "range": {
+          "description": "Cells of an `xlsx` sheet to read, such as `A3:K2000`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "separator": {
+          "description": "Character between the fields of a CSV file, such as `;`. Detected\nwhen left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sheet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sheet"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Sheet of an `xlsx` workbook: its name, or its position from 1. The\nfirst sheet with data when left out."
+        },
+        "statement_timeout": {
+          "description": "Longest a PostgreSQL statement may run, such as `300s` or `10m`.\n`300s` when left out.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "table": {
+          "description": "PostgreSQL table to read, as `schema.table` or `table` (in `public`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "description": "Kind of source: `csv`, `xlsx` or `postgres`.",
+          "type": "string"
+        },
+        "url": {
+          "description": "PostgreSQL connection URL. Its password, if any, must be an\nenvironment variable: `postgres://reader:${FITA_ERP_PASSWORD}@host/db`\nor the whole URL as `${FITA_ERP_URL}`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "Mapping": {
+      "anyOf": [
+        {
+          "description": "One column.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/Concat",
+          "description": "Several columns joined, skipping the empty ones."
+        }
+      ],
+      "description": "Where an attribute comes from. Deserialized by hand, so a mistake in a\n`concat` says which key is wrong instead of matching no variant."
+    },
+    "Sheet": {
+      "anyOf": [
+        {
+          "description": "Position of the sheet, from 1.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "description": "Name of the sheet, exactly as in the workbook.",
+          "type": "string"
+        }
+      ],
+      "description": "A sheet by position or by name."
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/source.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A source of records: `sources/<name>.yaml`.",
+  "properties": {
+    "connector": {
+      "$ref": "#/$defs/Connector",
+      "description": "Where and how to read the records."
+    },
+    "domain": {
+      "description": "Domain the records belong to.",
+      "type": "string"
+    },
+    "key": {
+      "description": "Column with the id of each record in the source, or `_row` to number\nthe rows (1, 2, …).",
+      "type": "string"
+    },
+    "mapping": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Mapping"
+      },
+      "description": "Attribute of the domain -> column of the source, or columns to join\nsuch as `{ concat: [street_type, street, number], separator: \" \" }`.",
+      "type": "object"
+    },
+    "modified_at": {
+      "description": "Column with the date each record last changed, for `most_recent`.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "Name of the source, part of every record id, such as `crm/C-12`.",
+      "type": "string"
+    },
+    "pack": {
+      "default": null,
+      "description": "Pack whose country the records come from.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "schedule": {
+      "description": "Not used in fita 0.1: accepted with a warning."
+    }
+  },
+  "required": [
+    "name",
+    "domain",
+    "connector",
+    "key",
+    "mapping"
+  ],
+  "title": "Fita source (sources/*.yaml)",
+  "type": "object"
+}

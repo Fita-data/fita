@@ -9,7 +9,7 @@ pub enum SyntaxError {
     #[error("unexpected character {0:?}")]
     UnexpectedChar(char),
     /// A word with characters not allowed in names, such as `a.b`.
-    #[error("{0:?} is not a valid name, use letters, digits, _ and -")]
+    #[error("{0:?} is not a valid name, use letters, digits, _ and -, and a dot only before the part of a derived attribute such as legal_name.core")]
     InvalidName(String),
     /// A quoted text without its closing quote.
     #[error("text is missing its closing {0}")]

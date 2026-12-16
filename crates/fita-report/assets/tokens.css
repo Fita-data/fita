@@ -1,0 +1,19 @@
+/* Gathered palette "Tinta y salvia". One light theme, as the brand. */
+:root {
+  --bg: #F0F3F7;
+  --surface: #F9FAFC;
+  --ink: #1C222C;
+  --muted: #565B64;
+  --line: #D1D4DB;
+  --grid: #DCE0E6;
+  --brand: #243554;
+  --on-brand: #F9FAFC;
+  --band-muted: #BAC5D8;
+  --out: #488456;
+  --ok: #2F6B3D;
+  --ok-bg: #DFEEE2;
+  --warn: #8A5A12;
+  --warn-bg: #F6EBD7;
+  --bad: #9B2C2C;
+  --bad-bg: #F7E1E1;
+}

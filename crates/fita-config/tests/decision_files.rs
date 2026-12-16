@@ -3,9 +3,9 @@
 
 mod common;
 
-use chrono::{TimeZone, Utc};
 use fita_config::{decisions_file, load, DecisionFiles};
 use fita_core::{Decision, DecisionLog, RecordPair, StoreError, Verdict};
+use jiff::Timestamp;
 
 use common::*;
 
@@ -16,6 +16,7 @@ fn decision(a: &str, b: &str, verdict: Verdict) -> Decision {
         rule: None,
         decided_at: None,
         note: None,
+        decided_by: None,
     }
 }
 
@@ -64,8 +65,9 @@ fn appending_keeps_every_field_even_with_quotes() {
     let dir = project(&valid_files());
     let full = Decision {
         rule: Some("same_name".into()),
-        decided_at: Some(Utc.with_ymd_and_hms(2026, 1, 5, 10, 0, 0).unwrap()),
+        decided_at: Some("2026-01-05T10:00:00Z".parse::<Timestamp>().unwrap()),
         note: Some("confirmed by phone: \"yes\", #1".into()),
+        decided_by: None,
         ..decision("billing/1", "crm/C-1", Verdict::Accept)
     };
     DecisionFiles::new(dir.path())
@@ -103,4 +105,33 @@ fn appending_to_a_broken_file_fails_and_leaves_it_alone() {
     assert!(matches!(error, StoreError::Corrupt { .. }), "{error}");
     let text = std::fs::read_to_string(dir.path().join("decisions/customers.yaml")).unwrap();
     assert_eq!(text, broken);
+}
+
+#[test]
+fn who_decided_goes_to_the_file_and_back() {
+    let dir = project(&valid_files());
+    let mut signed = decision("billing/1", "crm/C-1", Verdict::Accept);
+    signed.decided_by = Some("Ana Ejemplo".into());
+    DecisionFiles::new(dir.path())
+        .append("customers", &signed)
+        .unwrap();
+    let text = std::fs::read_to_string(dir.path().join(decisions_file("customers"))).unwrap();
+    assert!(text.contains("    by: \"Ana Ejemplo\"\n"), "{text}");
+    assert_eq!(loaded(dir.path()), vec![signed]);
+}
+
+#[test]
+fn a_decision_can_be_taken_out_to_undo_it() {
+    let dir = project(&valid_files());
+    let mut log = DecisionFiles::new(dir.path());
+    let first = decision("billing/1", "crm/C-1", Verdict::Accept);
+    let second = decision("billing/2", "crm/C-2", Verdict::Reject);
+    log.append("customers", &first).unwrap();
+    log.append("customers", &second).unwrap();
+    assert!(log.remove("customers", &first.pair).unwrap());
+    assert!(!log.remove("customers", &first.pair).unwrap());
+    assert_eq!(loaded(dir.path()), vec![second.clone()]);
+    assert_eq!(log.read_set("customers").unwrap().decisions, vec![second]);
+    assert!(log.text("customers").unwrap().contains("billing/2"));
+    assert_eq!(log.text("suppliers").unwrap(), "");
 }

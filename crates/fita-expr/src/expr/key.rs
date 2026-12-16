@@ -1,7 +1,7 @@
 //! Keys: the part of a value two records must share, which the matcher
 //! groups records by.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::case::same_text;
 use super::CaseSensitive;
@@ -32,8 +32,8 @@ impl<'a> Key<'a> {
     /// regard to case only when the attribute is in `case`.
     pub fn matches(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         match (self.of(left), self.of(right)) {
@@ -45,7 +45,7 @@ impl<'a> Key<'a> {
     /// The key of `record` as a matcher groups it: in lower case, unless the
     /// attribute is in `case`, so that records sharing the key get the same
     /// text.
-    pub fn group_text(&self, record: &NormalizedRecord, case: &CaseSensitive) -> Option<String> {
+    pub fn group_text(&self, record: &dyn RecordView, case: &CaseSensitive) -> Option<String> {
         let key = self.of(record)?;
         Some(if case.contains(self.attribute()) {
             key.to_string()
@@ -57,7 +57,7 @@ impl<'a> Key<'a> {
     /// The part of the record's value this key compares, as written, or
     /// `None` when the record has no value. A value shorter than the length
     /// is used whole.
-    pub fn of<'r>(&self, record: &'r NormalizedRecord) -> Option<&'r str> {
+    pub fn of<'r>(&self, record: &'r dyn RecordView) -> Option<&'r str> {
         let value = record
             .value(self.attribute())
             .filter(|value| !value.is_empty())?;

@@ -1,0 +1,30 @@
+┌ fita · customers · review ─────────────────────────────────────────────────── 1 of 3 · 3 pending ┐
+│Rule: same_city   confidence 0.90   8142c4d01a5c                                                  │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│billing/3                                       │crm/C-3                                          │
+│tax_id     B00001008                            │tax_id     —                                     │
+│legal_name PANADERIA PENALISA SA                │legal_name PANADERIA PENALISA SA                 │
+│postcode   08201                                │postcode   08202                                 │
+│email      v***@l***.example                    │email      —                                     │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│                                                │                                                 │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│Why: equal(legal_name): PANADERIA PENALISA SA = PANADERIA PENALISA SA ✓                           │
+│Would join golden records cus_00412 (2 records) and cus_00977 (1 record)                          │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│                                                                                                  │
+│[a] same  [r] different  [s] skip  [n] note  [u] undo  [e] explain  [?] help  [q] quit            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘

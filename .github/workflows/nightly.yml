@@ -1,0 +1,96 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  bench-medium:
+    # fita-bench medium (200,000 records), with the same criterion as the
+    # bench job of CI. Opens an issue when it fails.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fita-data/fita-bench
+          path: fita-bench
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            fita-bench -> target
+      - run: cargo build --release -p fita
+      - run: cargo build --release --manifest-path fita-bench/Cargo.toml
+      - name: Run medium
+        run: >
+          fita-bench/target/release/fita-bench run --dataset medium
+          --root fita-bench --fita target/release/fita --results bench-results
+      - name: Compare with bench/baseline.json
+        run: >
+          fita-bench/target/release/fita-bench check
+          --result bench-results/*/medium.json --baseline bench/baseline.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-medium
+          path: bench-results
+      - name: Open an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Nightly bench-medium failed" \
+            --body "The medium benchmark fell below bench/baseline.json or joined a trap pair. Run and result: $RUN_URL"
+
+  perf:
+    # fita run on fita-bench large (1,000,000 records): fails above 150 s or
+    # 2.5 GB on ubuntu-latest (acceptance/perf.sh, PERF_PROFILE=ci).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fita-data/fita-bench
+          path: fita-bench
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            fita-bench -> target
+      - name: Install GNU time
+        run: sudo apt-get update && sudo apt-get install -y time
+      - run: cargo build --release -p fita
+      - name: Run large
+        env:
+          FITA: target/release/fita
+          FITA_BENCH: fita-bench
+          PERF_PROFILE: ci
+          PERF_OUT: perf.json
+        run: acceptance/perf.sh
+      - name: Score large
+        if: always()
+        run: >
+          cargo run --release --manifest-path fita-bench/Cargo.toml -p fita-bench-run --
+          run --dataset large --root fita-bench --fita target/release/fita --results bench-results
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: perf-large
+          path: |
+            perf.json
+            bench-results

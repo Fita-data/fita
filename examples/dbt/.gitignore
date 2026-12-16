@@ -1,0 +1,6 @@
+demo/
+fita_export/
+target/
+logs/
+*.duckdb
+.user.yml

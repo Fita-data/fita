@@ -11,6 +11,7 @@ use fita_normalize::{
 /// A pack that checks phones: `aa_` writes `0` as `+11`, `bb` claims `+22`.
 fn pack(name: &str, claim: bool) -> PackConfig {
     PackConfig {
+        parts: Default::default(),
         name: name.to_string(),
         extends: BTreeMap::from([(
             AttributeType::Phone,

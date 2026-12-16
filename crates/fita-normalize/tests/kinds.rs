@@ -40,6 +40,7 @@ fn packs() -> PackSet {
     let mut functions = Functions::new();
     functions.add_validator("xx_id", ["person", "company"], person_or_company);
     let pack = PackConfig {
+        parts: Default::default(),
         name: "xx".to_string(),
         extends: BTreeMap::from([(
             AttributeType::TaxId,

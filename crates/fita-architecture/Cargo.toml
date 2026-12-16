@@ -3,6 +3,7 @@ name = "fita-architecture"
 description = "Tests that keep the workspace inside the dependency rules of docs/ARCHITECTURE.md"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

@@ -1,0 +1,7 @@
+# Steps dist adds to every build job of release.yml: the commit and date that
+# `fita --version` prints.
+- name: Pass the commit and date to fita --version
+  shell: bash
+  run: |
+    echo "FITA_BUILD_COMMIT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+    echo "FITA_BUILD_DATE=$(date -u +%Y-%m-%d)" >> "$GITHUB_ENV"

@@ -8,14 +8,14 @@ mod condition;
 mod key;
 mod logic;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 pub use case::CaseSensitive;
 pub(crate) use case::{fold, same_text};
 pub(crate) use comparison::{Bound, Interval};
 pub use comparison::{Comparison, Operator};
 pub(crate) use condition::quoted;
-pub use condition::Condition;
+pub use condition::{Condition, ConditionTrace, SideTrace};
 pub use key::Key;
 
 /// Conditions combined with logic, as written in a rule's `when`.
@@ -31,7 +31,7 @@ pub enum Expr {
 impl Expr {
     /// Tells whether the expression holds for `left` and `right`, comparing
     /// every attribute without regard to case.
-    pub fn evaluate(&self, left: &NormalizedRecord, right: &NormalizedRecord) -> bool {
+    pub fn evaluate(&self, left: &dyn RecordView, right: &dyn RecordView) -> bool {
         self.evaluate_with(left, right, &CaseSensitive::default())
     }
 
@@ -39,8 +39,8 @@ impl Expr {
     /// the attributes in `case` with their case and the rest without.
     pub fn evaluate_with(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         match self {

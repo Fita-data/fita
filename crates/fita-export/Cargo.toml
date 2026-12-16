@@ -1,0 +1,29 @@
+[package]
+name = "fita-export"
+description = "Export of Fita golden records to Parquet, Excel, CSV and dbt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-export"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "parquet", "xlsx", "dbt"]
+categories = ["encoding"]
+
+[dependencies]
+arrow-array.workspace = true
+arrow-schema.workspace = true
+csv.workspace = true
+fita-config.workspace = true
+fita-core.workspace = true
+jiff.workspace = true
+parquet.workspace = true
+rust_xlsxwriter.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+calamine.workspace = true
+tempfile.workspace = true

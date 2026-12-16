@@ -151,6 +151,7 @@ fn stale_decisions_about_records_gone_from_this_run_are_ignored() {
         rule: None,
         decided_at: None,
         note: None,
+        decided_by: None,
     };
     let matching = cluster_with(&records, &[], std::slice::from_ref(&ghost));
     assert_eq!(members(&matching.clusters), vec![vec![0], vec![1]]);

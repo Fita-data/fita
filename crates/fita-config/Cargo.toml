@@ -3,12 +3,18 @@ name = "fita-config"
 description = "Loads and validates Fita projects"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-config"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "yaml", "data-quality"]
+categories = ["config", "parser-implementations"]
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 fita-core.workspace = true
 fita-expr.workspace = true
 fita-normalize.workspace = true
@@ -17,8 +23,11 @@ semver.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+schemars = "1"
 
 [dev-dependencies]
 csv.workspace = true
+jsonschema = { version = "0.66.1", default-features = false }
 tempfile.workspace = true

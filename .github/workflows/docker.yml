@@ -1,0 +1,99 @@
+# The container image: built for amd64 in pull requests, built for amd64 and
+# arm64 and pushed to ghcr.io/fita-data/fita on a version tag.
+name: docker
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/docker.yml"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "crates/**"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/fita-data/fita
+          # v0.1.0 gives 0.1.0, 0.1 and latest.
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+      - name: Version details
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          {
+            echo "FITA_BUILD_COMMIT=${GITHUB_SHA::7}"
+            echo "FITA_BUILD_DATE=$(date -u +%Y-%m-%d)"
+            echo "VERSION=${version}"
+          } >> "$GITHUB_ENV"
+      - name: Build for amd64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: fita:scan
+          build-args: |
+            FITA_BUILD_COMMIT=${{ env.FITA_BUILD_COMMIT }}
+            FITA_BUILD_DATE=${{ env.FITA_BUILD_DATE }}
+            VERSION=${{ env.VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test and size
+        run: |
+          docker run --rm fita:scan --version
+          bytes=$(docker image inspect fita:scan --format '{{.Size}}')
+          echo "image: $bytes bytes"
+          test "$bytes" -lt 30000000
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: fita:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Log in to ghcr.io
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build for amd64 and arm64 and push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            FITA_BUILD_COMMIT=${{ env.FITA_BUILD_COMMIT }}
+            FITA_BUILD_DATE=${{ env.FITA_BUILD_DATE }}
+            VERSION=${{ env.VERSION }}
+          cache-from: type=gha
+          provenance: true
+          sbom: true

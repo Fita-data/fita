@@ -90,6 +90,13 @@ fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '-'
 }
 
+/// A name, or a derived attribute name such as `legal_name.core`: parts of
+/// name characters joined by dots.
+fn is_name(text: &str) -> bool {
+    text.split('.')
+        .all(|part| !part.is_empty() && part.chars().all(is_name_char))
+}
+
 fn word(chars: &[char], start: usize) -> Result<(TokenKind, usize), ParseError> {
     let mut end = start;
     while end < chars.len() && is_word_char(chars[end]) {
@@ -100,7 +107,7 @@ fn word(chars: &[char], start: usize) -> Result<(TokenKind, usize), ParseError> 
     if let Some(number) = number(&text) {
         return Ok((TokenKind::Number(number, text), length));
     }
-    if text.chars().all(is_name_char) {
+    if is_name(&text) {
         return Ok((TokenKind::Word(text), length));
     }
     Err(ParseError::new(start + 1, SyntaxError::InvalidName(text)))

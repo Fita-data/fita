@@ -13,7 +13,16 @@ use crate::entries::{EntryValue, ListEntry};
 use crate::model::Domain;
 
 /// Survivorship strategies documented in ARCHITECTURE.md but not supported yet.
-const UNSUPPORTED_STRATEGIES: [&str; 4] = ["valid", "longest", "all", "pinned"];
+const UNSUPPORTED_STRATEGIES: [&str; 2] = ["all", "pinned"];
+
+/// The strategies written by name alone, for suggestions.
+const NAMED_STRATEGIES: [(&str, Strategy); 5] = [
+    ("most_recent", Strategy::MostRecent),
+    ("most_frequent", Strategy::MostFrequent),
+    ("valid", Strategy::Valid),
+    ("longest", Strategy::Longest),
+    ("first_non_empty", Strategy::FirstNonEmpty),
+];
 
 /// Result of parsing one entry of a rule's `when` list.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,10 +109,13 @@ impl Schema for DomainSchema<'_> {
         }
     }
 
+    fn derived_from(&self, name: &str) -> Option<String> {
+        self.domain.attribute(name)?.derived_from.clone()
+    }
+
     fn attribute_names(&self) -> Vec<String> {
         self.domain
-            .attributes
-            .iter()
+            .all_attributes()
             .map(|attribute| attribute.name.clone())
             .collect()
     }
@@ -173,17 +185,28 @@ pub(crate) const SPLIT_BROKEN: &str =
 /// Parses one survivorship strategy, such as `source(crm, billing)`.
 pub(crate) fn parse_strategy(text: &str) -> ParsedStrategy {
     let text = text.trim();
-    if text == "most_recent" {
-        return ParsedStrategy::Supported(Strategy::MostRecent);
-    }
-    if text == "most_frequent" {
-        return ParsedStrategy::Supported(Strategy::MostFrequent);
+    if let Some((_, strategy)) = NAMED_STRATEGIES.iter().find(|(name, _)| *name == text) {
+        return ParsedStrategy::Supported(strategy.clone());
     }
     if UNSUPPORTED_STRATEGIES.contains(&text) {
         return ParsedStrategy::Unsupported(text.to_string());
     }
     let Some(("source", rest)) = split_call(text) else {
-        return ParsedStrategy::Invalid(format!("unknown survivorship strategy {text:?}"));
+        let name = text.split('(').next().unwrap_or(text).trim();
+        let names = NAMED_STRATEGIES
+            .iter()
+            .map(|(name, _)| *name)
+            .chain(["source"]);
+        let suggestion = match fita_expr::closest_name(name, names) {
+            Some(close) => format!(", did you mean {close:?}?"),
+            None => format!(
+                "; strategies are {}, source(...)",
+                NAMED_STRATEGIES.map(|(name, _)| name).join(", ")
+            ),
+        };
+        return ParsedStrategy::Invalid(format!(
+            "unknown survivorship strategy {text:?}{suggestion}"
+        ));
     };
     let Some(inner) = rest.strip_suffix(')') else {
         return ParsedStrategy::Invalid(format!("{text:?} is missing a closing parenthesis"));

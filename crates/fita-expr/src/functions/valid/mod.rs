@@ -4,7 +4,7 @@
 mod errors;
 mod evaluate;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::arguments::one_attribute;
 use super::{Definition, Function};
@@ -26,6 +26,12 @@ fn build(
     schema: &dyn Schema,
 ) -> Result<Condition, ParseError> {
     let (attribute, column) = one_attribute(call, schema)?;
+    if let Some(parent) = schema.derived_from(&attribute) {
+        return Err(ParseError::new(
+            column,
+            ValidError::Derived { attribute, parent },
+        ));
+    }
     if !schema.is_validated(&attribute) {
         return Err(ParseError::new(column, ValidError::NotValidated(attribute)));
     }
@@ -48,8 +54,8 @@ impl<'a> Function<'a> for Valid<'a> {
 
     fn evaluate(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         evaluate::evaluate(self, left, right, case)

@@ -1,6 +1,5 @@
 //! Decisions written back as a decisions file.
 
-use chrono::SecondsFormat;
 use fita_core::Decision;
 
 /// The whole content of the decisions file of `domain`.
@@ -25,8 +24,11 @@ fn push_entry(text: &mut String, decision: &Decision) {
         push_field(text, "    rule", &quote(rule));
     }
     if let Some(at) = decision.decided_at {
-        let at = at.to_rfc3339_opts(SecondsFormat::Secs, true);
+        let at = at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
         push_field(text, "    at", &quote(&at));
+    }
+    if let Some(by) = &decision.decided_by {
+        push_field(text, "    by", &quote(by));
     }
     if let Some(note) = &decision.note {
         push_field(text, "    note", &quote(note));

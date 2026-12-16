@@ -57,7 +57,7 @@
 //! when `prefix(x, n)` is a blocking key.
 //!
 //! For any attribute, exactly one of `equal`, `different` and `empty` holds.
-//! `valid` reads [`fita_core::NormalizedRecord::valid`], filled during
+//! `valid` reads [`fita_core::RecordView::is_valid`], filled during
 //! normalization; it is an error on an attribute no validator checks.
 //!
 //! `phonetic` and `distance_km` parse, and are then reported as
@@ -90,10 +90,13 @@ pub use error::{
     ArgumentError, CallError, ContainsError, ErrorKind, ParseError, ScoreError, SimilarityError,
     SyntaxError, ValidError,
 };
-pub use expr::{CaseSensitive, Comparison, Condition, Expr, Key, Operator};
+pub use expr::{
+    CaseSensitive, Comparison, Condition, ConditionTrace, Expr, Key, Operator, SideTrace,
+};
 pub use functions::names as function_names;
 pub use functions::score::ScoreFunction;
 pub use functions::similarity::Measure;
+pub use functions::suggest::closest as closest_name;
 
 /// What the parser needs to know about the attributes of the records a
 /// condition will run on. See [`parse_with`].
@@ -104,6 +107,12 @@ pub trait Schema {
     /// Tells whether a validator checks the values of attribute `name`, so
     /// `valid(name)` can hold.
     fn is_validated(&self, name: &str) -> bool;
+
+    /// The attribute `name` derives from, if it is a derived attribute such
+    /// as `legal_name.core`. Derived attributes are never validated.
+    fn derived_from(&self, _name: &str) -> Option<String> {
+        None
+    }
 
     /// Every attribute name, to suggest one when a name is misspelled.
     /// Without names there are no suggestions.

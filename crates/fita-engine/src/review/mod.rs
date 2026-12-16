@@ -13,7 +13,6 @@ mod target;
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use chrono::SubsecRound;
 use fita_config::{DecisionSet, Project};
 use fita_core::{Decision, DecisionLog, NormalizedRecord, RecordKey, ReviewItem, Store, Verdict};
 
@@ -39,6 +38,7 @@ pub struct ReviewService<'a> {
     project: &'a Project,
     store: &'a dyn Store,
     clock: &'a dyn Clock,
+    decided_by: Option<String>,
 }
 
 impl<'a> ReviewService<'a> {
@@ -49,6 +49,16 @@ impl<'a> ReviewService<'a> {
             project,
             store,
             clock: &SystemClock,
+            decided_by: None,
+        }
+    }
+
+    /// The same service, signing decisions with `name`, such as the name
+    /// in `git config user.name`.
+    pub fn decided_by(self, name: Option<String>) -> Self {
+        Self {
+            decided_by: name.filter(|name| !name.trim().is_empty()),
+            ..self
         }
     }
 
@@ -94,14 +104,34 @@ impl<'a> ReviewService<'a> {
         note: Option<String>,
     ) -> Result<Decision, ReviewError> {
         let decisions = self.decisions(domain)?;
+        self.decide_among(&decisions, log, domain, target, verdict, note)
+    }
+
+    /// Like [`ReviewService::decide`], checking the decision against
+    /// `decisions` instead of those the project had when it was loaded:
+    /// for a session that decides many pairs, or that read the decisions
+    /// file again after another program changed it.
+    pub fn decide_among(
+        &self,
+        decisions: &DecisionSet,
+        log: &mut dyn DecisionLog,
+        domain: &str,
+        target: ReviewTarget,
+        verdict: Verdict,
+        note: Option<String>,
+    ) -> Result<Decision, ReviewError> {
+        if self.project.domain(domain).is_none() {
+            return Err(ReviewError::UnknownDomain(domain.to_string()));
+        }
         let (pair, rule) = target.resolve(self.store, domain)?;
         let decision = Decision {
             pair,
             verdict,
             rule,
             // Decisions files keep whole seconds.
-            decided_at: Some(self.clock.now().trunc_subsecs(0)),
+            decided_at: Some(whole_seconds(self.clock.now())),
             note: note.filter(|note| !note.trim().is_empty()),
+            decided_by: self.decided_by.clone(),
         };
         decisions.check(&decision)?;
         log.append(domain, &decision)?;
@@ -137,4 +167,9 @@ impl<'a> ReviewService<'a> {
             .map(|record| (record.key.clone(), record))
             .collect())
     }
+}
+
+/// The time without its fraction of a second, as decisions files keep it.
+fn whole_seconds(at: jiff::Timestamp) -> jiff::Timestamp {
+    jiff::Timestamp::from_second(at.as_second()).unwrap_or(at)
 }

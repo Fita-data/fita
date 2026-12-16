@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-use chrono::{TimeZone, Utc};
 use fita_connect::{read_csv, ConnectError, CsvOptions};
 use fita_core::RecordKey;
+use jiff::Timestamp;
 use tempfile::TempDir;
 
 fn write(dir: &TempDir, content: &[u8]) -> PathBuf {
@@ -71,9 +71,9 @@ fn reads_modification_dates() {
     assert_eq!(
         dates,
         vec![
-            Some(Utc.with_ymd_and_hms(2026, 3, 1, 9, 0, 0).unwrap()),
-            Some(Utc.with_ymd_and_hms(2026, 3, 1, 9, 30, 0).unwrap()),
-            Some(Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap()),
+            Some("2026-03-01T09:00:00Z".parse::<Timestamp>().unwrap()),
+            Some("2026-03-01T09:30:00Z".parse::<Timestamp>().unwrap()),
+            Some("2026-03-02T00:00:00Z".parse::<Timestamp>().unwrap()),
             None,
         ]
     );
@@ -122,19 +122,26 @@ fn rejects_empty_and_repeated_ids() {
 }
 
 #[test]
-fn rejects_rows_with_wrong_field_count() {
+fn fills_short_rows_and_rejects_rows_with_extra_values() {
     let dir = TempDir::new().unwrap();
     let path = write(&dir, b"id,name,nif\n1,a\n");
+    let records = read_csv("crm", &options(path, b',')).unwrap();
+    assert_eq!(records[0].values["tax_id"], "");
+
+    let path = write(&dir, b"id,name,nif\n1,a,b,c\n");
     let error = read_csv("crm", &options(path, b',')).unwrap_err();
-    assert!(matches!(error, ConnectError::Format { .. }), "{error}");
+    assert!(
+        matches!(error, ConnectError::Format { line: 2, .. }),
+        "{error}"
+    );
 }
 
 #[test]
-fn rejects_invalid_utf8() {
+fn reads_latin1_files_exported_from_excel() {
     let dir = TempDir::new().unwrap();
     let path = write(&dir, b"id,name,nif\n1,Ferreter\xeda,b\n");
-    let error = read_csv("crm", &options(path, b',')).unwrap_err();
-    assert!(error.to_string().contains("not valid UTF-8"), "{error}");
+    let records = read_csv("crm", &options(path, b',')).unwrap();
+    assert_eq!(records[0].values["legal_name"], "Ferretería");
 }
 
 #[test]

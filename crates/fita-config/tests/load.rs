@@ -34,14 +34,21 @@ fn loads_a_valid_project() {
         sources[0].connector,
         Connector::Csv {
             path: dir.path().join("data/billing.csv"),
-            separator: b';'
+            separator: Some(b';'),
+            encoding: None,
+            header_row: 1,
+            quote: None,
         }
     );
     assert_eq!(
         sources[1].connector,
+        // Without a separator, the reader detects it.
         Connector::Csv {
             path: dir.path().join("data/crm.csv"),
-            separator: b','
+            separator: None,
+            encoding: None,
+            header_row: 1,
+            quote: None,
         }
     );
 
@@ -160,13 +167,13 @@ fn rejects_bad_sources() {
     let source = "\
 name: erp
 domain: suppliers
-connector: { type: postgres, path: x }
+connector: { type: ftp, path: x }
 key: id
 mapping: { tax_id: nif }
 ";
     let errors = load_errors(&with("sources/erp.yaml", source));
     assert_has(&errors, "sources/erp.yaml: unknown domain \"suppliers\"");
-    assert_has(&errors, "connector type \"postgres\" is not supported yet");
+    assert_has(&errors, "connector type \"ftp\" is not supported");
 
     let source = "\
 name: erp
@@ -247,13 +254,13 @@ rules:
   - name: same_tax_id
     when: [equal(tax_id)]
 survivorship:
-  tax_id: [valid, most_recent]
+  tax_id: [pinned, valid, most_recent]
 ";
     let project = load_ok(&with("rules/customers.yaml", rules));
     let warnings: Vec<String> = project.warnings.iter().map(ToString::to_string).collect();
     assert_has(
         &warnings,
-        "rules/customers.yaml: blocking is not supported yet",
+        "rules/customers.yaml: `blocking` is not supported in fita 0.1 and is ignored; see https://",
     );
     // fuzzy_name (action: review) and different_tax_id, the never_merge
     // example of ARCHITECTURE.md, both run now.
@@ -267,14 +274,17 @@ survivorship:
     );
     assert_has(
         &warnings,
-        "survivorship of \"tax_id\": valid is not supported yet",
+        "survivorship of \"tax_id\": pinned is not supported yet",
     );
 
     let set = project.rules_of("customers").unwrap();
     let names: Vec<&str> = set.rules.iter().map(|rule| rule.name.as_str()).collect();
     assert_eq!(names, ["fuzzy_name", "different_tax_id", "same_tax_id"]);
     assert_eq!(set.rules[0].action, RuleAction::Review);
-    assert_eq!(set.survivorship["tax_id"], vec![Strategy::MostRecent]);
+    assert_eq!(
+        set.survivorship["tax_id"],
+        vec![Strategy::Valid, Strategy::MostRecent]
+    );
 }
 
 #[test]
@@ -332,4 +342,22 @@ fn rejects_repeated_keys() {
         errors,
         ["fita.yaml:2:1: invalid YAML: duplicate mapping key: name, set DuplicateKeyPolicy in Options if acceptable"]
     );
+}
+
+#[test]
+fn documented_keys_not_supported_in_0_1_warn_and_never_pass_silently() {
+    let files = with(
+        "fita.yaml",
+        "name: p\npacks: [es@0.1]\nworking_store: postgres\n",
+    );
+    let project = load_ok(&files);
+    let warnings: Vec<String> = project.warnings.iter().map(ToString::to_string).collect();
+    assert_has(
+        &warnings,
+        "fita.yaml: `working_store` is not supported in fita 0.1 and is ignored",
+    );
+    let rules = "domain: customers\nrules:\n  - name: same_tax_id\n    when: [equal(tax_id)]\nmodel: { kind: fellegi_sunter }\n";
+    let project = load_ok(&with("rules/customers.yaml", rules));
+    let warnings: Vec<String> = project.warnings.iter().map(ToString::to_string).collect();
+    assert_has(&warnings, "`model` is not supported in fita 0.1");
 }

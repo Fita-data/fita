@@ -8,7 +8,7 @@ mod evaluate;
 
 use std::fmt;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::arguments::one_attribute;
 use super::{jaro_winkler, levenshtein, similarity, token_set, Function};
@@ -147,11 +147,20 @@ impl<'a> Function<'a> for Score<'a> {
 
     fn evaluate(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         evaluate::evaluate(self, left, right, case)
+    }
+
+    fn measure(
+        &self,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
+        case: &CaseSensitive,
+    ) -> Option<f64> {
+        evaluate::measure(self, left, right, case)
     }
 }
 

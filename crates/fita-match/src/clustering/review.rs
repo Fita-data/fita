@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use fita_config::MatchRule;
-use fita_core::{NormalizedRecord, RecordPair, ReviewItem};
+use fita_core::{RecordPair, RecordView, ReviewItem};
 
 use super::constraints::CannotLink;
 use super::groups::Groups;
@@ -44,7 +44,7 @@ impl ReviewQueue {
     /// groups.
     pub(crate) fn resolve(
         self,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         deciding_rules: &[&MatchRule],
         constraints: &[&dyn CannotLink],
         groups: &mut Groups,
@@ -73,8 +73,8 @@ impl ReviewQueue {
             let rule = deciding_rules[candidate.rule];
             // Two different positions: always a valid pair.
             let Ok(pair) = RecordPair::new(
-                records[candidate.left].key.clone(),
-                records[candidate.right].key.clone(),
+                records[candidate.left].key().clone(),
+                records[candidate.right].key().clone(),
             ) else {
                 continue;
             };

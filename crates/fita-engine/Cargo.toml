@@ -3,21 +3,36 @@ name = "fita-engine"
 description = "Runs Fita projects end to end"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-engine"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "deduplication", "golden-record"]
+categories = ["data-structures"]
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true
 fita-config.workspace = true
 fita-connect.workspace = true
 fita-core.workspace = true
+fita-expr.workspace = true
 fita-match.workspace = true
 fita-normalize.workspace = true
 fita-store.workspace = true
 fita-survive.workspace = true
+rayon.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+criterion.workspace = true
+proptest.workspace = true
 tempfile.workspace = true
+
+[[bench]]
+name = "run"
+harness = false

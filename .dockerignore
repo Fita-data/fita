@@ -1,0 +1,12 @@
+# Only what the build needs goes into the context.
+target/
+.git/
+.github/
+docs/
+site/
+acceptance/
+bench/
+completions/
+**/*.parquet
+**/*.xlsx
+.DS_Store

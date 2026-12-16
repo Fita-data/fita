@@ -53,9 +53,18 @@ fn errors_of(result: Result<Project, LoadError>) -> Vec<String> {
 fn the_listed_es_pack_is_loaded_from_the_project() {
     let project = load_ok(&valid_files());
     assert!(project.warnings.is_empty(), "{:?}", project.warnings);
+    let company_names = project.packs[0].parts.company_names.clone();
+    assert_eq!(
+        company_names
+            .unwrap()
+            .split("Panadería Ficticia, S.L.")
+            .legal_form,
+        Some("SL".to_string())
+    );
     assert_eq!(
         project.packs,
         [PackConfig {
+            parts: project.packs[0].parts.clone(),
             name: "es".to_string(),
             extends: BTreeMap::from([
                 (
@@ -148,6 +157,7 @@ fn loads_the_listed_packs_from_the_project() {
     assert_eq!(
         project.packs,
         [PackConfig {
+            parts: Default::default(),
             name: "xx".to_string(),
             extends: BTreeMap::from([(
                 AttributeType::TaxId,
@@ -164,23 +174,17 @@ fn loads_the_listed_packs_from_the_project() {
 
 #[test]
 fn warns_about_extensions_not_supported_yet() {
-    let manifest =
-        format!("{XX_PACK}  company_name: {{ stopwords: dictionaries/stopwords.csv }}\n");
+    // A phone extension without functions has nothing the engine can run.
+    let manifest = format!("{XX_PACK}  phone: {{ default_region: XX }}\n");
     let project = load_with_packs(
         "name: demo\npacks: [xx@0.1]\n",
-        &[
-            ("packs/xx/pack.yaml", &manifest),
-            (
-                "packs/xx/dictionaries/stopwords.csv",
-                "variant,canonical\nDE,\n",
-            ),
-        ],
+        &[("packs/xx/pack.yaml", &manifest)],
     )
     .unwrap();
     assert_eq!(project.packs.len(), 1);
     assert_eq!(
         project.warnings[0].to_string(),
-        "packs/xx/pack.yaml: pack \"xx\": extensions not supported yet are ignored: company_name"
+        "packs/xx/pack.yaml: pack \"xx\": extensions not supported yet are ignored: phone"
     );
 }
 
@@ -471,11 +475,16 @@ fn a_copy_of_a_bundled_pack_is_quiet_and_an_edited_one_is_not() {
         .iter()
         .find(|(path, _)| path == "packs/es/pack.yaml")
         .unwrap();
-    let edited = manifest.replace("version: 0.1.0", "version: 0.1.1");
+    let edited = manifest
+        .replace("version: 0.1.0", "version: 0.1.1")
+        .replace(
+            "    normalizer: es_phone\n    validator: es_phone\n    claim: es_phone\n",
+            "",
+        );
     let project = load_with_packs(SETTINGS, &[("packs/es/pack.yaml", &edited)]).unwrap();
     assert_eq!(
         project.warnings[0].to_string(),
-        "packs/es/pack.yaml: pack \"es\": extensions not supported yet are ignored: company_name, address"
+        "packs/es/pack.yaml: pack \"es\": extensions not supported yet are ignored: phone"
     );
 }
 

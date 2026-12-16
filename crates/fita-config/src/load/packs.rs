@@ -32,7 +32,8 @@ impl Loader<'_> {
     fn listed_pack(&mut self, entry: &str) -> Option<PackConfig> {
         let pack = PackEntry::parse(entry).and_then(|entry| packs::listed(self.root, &entry));
         let pack = self.keep(pack)?;
-        let converted = packs::to_pack_config(&pack.manifest);
+        self.countries.add(&pack);
+        let converted = packs::to_pack_config(&pack);
         let bundled_copy = packs::bundled()
             .into_iter()
             .flatten()
@@ -57,6 +58,7 @@ impl Loader<'_> {
         match bundled.as_slice() {
             [] => Vec::new(),
             [pack] => {
+                self.countries.add(pack);
                 let entry = packs::entry(&pack.manifest);
                 self.warning(
                     settings,
@@ -65,7 +67,7 @@ impl Loader<'_> {
                          list it with `packs: [{entry}]` so the project keeps the packs it was tested with"
                     ),
                 );
-                vec![packs::to_pack_config(&pack.manifest).config]
+                vec![packs::to_pack_config(pack).config]
             }
             several => {
                 let entries: Vec<String> = several

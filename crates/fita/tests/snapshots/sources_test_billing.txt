@@ -1,0 +1,39 @@
+Source billing of customers: 5 row(s) read (UTF-8, separator ";")
+Columns: id, razon_social, nif, email, telefono, cp, poblacion, actualizado
+tax_id <- nif: 5 value(s), 5 valid
+    "A-00007294" -> "A00007294"
+    "ESA00001370" -> "A00001370"
+    "B-00001743" -> "B00001743"
+    "B00002113" -> "B00002113"
+    "b00002485" -> "B00002485"
+legal_name <- razon_social: 5 value(s), not checked by a pack
+    "Viveros Pradoluz SA" -> "VIVEROS PRADOLUZ SA"
+    "Panadería Peñalisa SA" -> "PANADERIA PENALISA SA"
+    "Transportes Tejarín, S.L.U." -> "TRANSPORTES TEJARIN SLU"
+    "Construcciones Solcierzo SCoop" -> "CONSTRUCCIONES SOLCIERZO SCOOP"
+    "Distribuciones Robledal Ficticio, S.L." -> "DISTRIBUCIONES ROBLEDAL FICTICIO SL"
+email <- email: 5 value(s), not checked by a pack (masked)
+    "" -> "(empty)"
+    "a***@p***.example" -> "a***@p***.example"
+    "a***@t***.example" -> "a***@t***.example"
+    "a***@s***.example" -> "a***@s***.example"
+    "a***@r***.example" -> "a***@r***.example"
+phone <- telefono: 5 value(s), 5 valid (masked)
+    "6*******7" -> "+346*******7"
+    "6*******1" -> "+346*******1"
+    "6**-**-**-*2" -> "+346*******2"
+    "0***********3" -> "+346*******3"
+    "+34 6** *** **4" -> "+346*******4"
+postcode <- cp: 5 value(s), not checked by a pack
+    "30001" -> "30001"
+    "08001" -> "08001"
+    "46001" -> "46001"
+    "41001" -> "41001"
+    "50001" -> "50001"
+city <- poblacion: 5 value(s), not checked by a pack
+    "Murcia" -> "Murcia"
+    "Barcelona" -> "Barcelona"
+    "Valencia" -> "Valencia"
+    "Sevilla" -> "Sevilla"
+    "Zaragoza" -> "Zaragoza"
+Nothing was written; fita run reads the whole source.

@@ -1,0 +1,12 @@
+id;nombre;nif;direccion;cp;ciudad;telefono;correo
+CRM-101;Talleres Brezal SL;;C/ Mayor 14, 2º;28013;MADRID;+34 910 000 101;Pedidos@Brezal.example
+CRM-102;Conservas Ondarreta, Sociedad Anónima;A20177333;C/ Nagusia 3;20008;San Sebastián;943000102;info@ondarreta.example
+CRM-103;Ferretería Almenara;ESB46100525;Av. del Puerto, 221;46023;València;;compras@almenara.example
+CRM-104;Gràfiques Puigverd, S.L.;B82033911;C/ Sants 88;8014;Barcelona;93 000 01 04;hola@puigverd.example
+CRM-105;Panadería Los Olmos SLU;B18244600;Pza. Constitución 2;18001;Granada;958000105;
+CRM-106;Transportes Cierzo;;Pol. Malpica C/ E 12;50016;Zaragoza;976 000 106;trafico@cierzo.example
+CRM-107;Mariscos Rianxo S.L.;B15300940;Rúa do Porto, 7;15920;Rianxo;981000109;vendas@mariscosrianxo.example
+CRM-108;Vinos Pagoalto S. Coop.;F26002311;Cmno. de la Bodega;26200;Haro;941 00 01 08;bodega@pagoalto.example
+CRM-109;Talleres Brezo SL;B34019844;Calle Sol 3;28045;Madrid;910 000 199;taller@brezo.example
+CRM-110;Óptica Miramar S.L.;B29006376;Paseo Marítimo 15;29016;Málaga;952 000 115;hola@opticamiramar.example
+CRM-111;Autoescuela Semáforo;;Av. de Andalucía 40;11001;Cádiz;956 000 211;secretaria@semaforo-centro.example

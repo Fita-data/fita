@@ -25,6 +25,8 @@ AGENTS.md
 
 # Rust
 /target/
+# Local [patch] to build against a fita-packs checkout (docs/DEVELOPMENT.md)
+/.cargo/config.toml
 **/*.rs.bk
 
 # UI

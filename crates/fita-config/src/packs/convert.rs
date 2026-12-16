@@ -3,8 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use fita_normalize::{AttributeType, Extension, PackConfig};
-use fita_pack::{Extends, Manifest, ValueFunctions};
+use fita_normalize::{
+    Addresses, AttributeType, CompanyNames, Extension, PackConfig, PackParts, PersonNames,
+};
+use fita_pack::{Address, CompanyName, Extends, Pack, PersonName, ValueFunctions};
 
 use crate::Issue;
 
@@ -20,23 +22,28 @@ impl Converted {
         if self.unsupported.is_empty() {
             return None;
         }
-        Some(Issue::new(
-            manifest_path,
-            format!(
-                "pack {:?}: extensions not supported yet are ignored: {}",
-                self.config.name,
-                self.unsupported.join(", ")
-            ),
-        ))
+        Some(
+            Issue::new(
+                manifest_path,
+                format!(
+                    "pack {:?}: extensions not supported yet are ignored: {}",
+                    self.config.name,
+                    self.unsupported.join(", ")
+                ),
+            )
+            .with_code("unsupported_key"),
+        )
     }
 }
 
 /// Every field of [`Extends`] is named here, so a new extension in `fita-pack`
 /// does not compile until it is either converted or listed as unsupported.
-pub(crate) fn to_pack_config(manifest: &Manifest) -> Converted {
+pub(crate) fn to_pack_config(pack: &Pack) -> Converted {
+    let manifest = &pack.manifest;
     let Extends {
         tax_id,
         company_name,
+        person_name,
         address,
         phone,
         iban,
@@ -90,20 +97,25 @@ pub(crate) fn to_pack_config(manifest: &Manifest) -> Converted {
             None => without_functions.push(attribute_type.name()),
         }
     }
-    let unsupported = [
-        ("company_name", company_name.is_some()),
-        ("address", address.is_some()),
-        ("phone", phone.is_some() && phone_functions.is_none()),
-    ]
-    .into_iter()
-    .filter_map(|(name, present)| present.then_some(name))
-    .chain(without_functions)
-    .collect();
+    let unsupported = [("phone", phone.is_some() && phone_functions.is_none())]
+        .into_iter()
+        .filter_map(|(name, present)| present.then_some(name))
+        .chain(without_functions)
+        .collect();
 
     Converted {
         config: PackConfig {
             name: manifest.pack.clone(),
             extends,
+            parts: PackParts {
+                company_names: company_name
+                    .as_ref()
+                    .map(|company| company_names(pack, company)),
+                addresses: address.as_ref().map(|address| addresses(pack, address)),
+                person_names: person_name
+                    .as_ref()
+                    .map(|person| person_names(pack, person)),
+            },
         },
         unsupported,
     }
@@ -123,4 +135,76 @@ fn function_extension(functions: &ValueFunctions) -> Option<Extension> {
         validator: validator.clone(),
         claim: claim.clone(),
     })
+}
+
+/// The person name data of a pack.
+fn person_names(pack: &Pack, person: &PersonName) -> PersonNames {
+    let mut names = PersonNames::new();
+    let compound = pack.dictionary_at(person.compound_given_names.as_deref());
+    for (name, _) in compound
+        .into_iter()
+        .flat_map(|dictionary| dictionary.entries())
+    {
+        names.add_compound_given_name(name);
+    }
+    for particle in &person.particles {
+        names.add_particle(particle);
+    }
+    names
+}
+
+/// The address data of a pack, from the dictionaries its manifest names.
+fn addresses(pack: &Pack, address: &Address) -> Addresses {
+    let mut addresses = Addresses::new();
+    let entries = |path: Option<&std::path::Path>| {
+        pack.dictionary_at(path)
+            .into_iter()
+            .flat_map(|dictionary| dictionary.entries())
+    };
+    for (variant, canonical) in entries(address.street_types.as_deref()) {
+        addresses.add_street_type(variant, canonical);
+    }
+    if let Some(postcode) = &address.postcode {
+        addresses.set_postcode_digits(postcode.digits().unwrap_or(0));
+        for (prefix, province) in entries(postcode.province_from_prefix.as_deref()) {
+            addresses.add_province(prefix, province);
+        }
+    }
+    for (word, _) in entries(address.rest_markers.as_deref()) {
+        addresses.add_rest_marker(word);
+    }
+    for word in &address.number_markers {
+        addresses.add_number_marker(word);
+    }
+    for prefix in &address.street_prefixes {
+        addresses.add_street_prefix(prefix);
+    }
+    addresses
+}
+
+/// The company name data of a pack, from the dictionaries its manifest
+/// names. Loading the pack already checked they exist.
+fn company_names(pack: &Pack, company: &CompanyName) -> CompanyNames {
+    let mut names = CompanyNames::new();
+    let dictionary = |path: &Option<std::path::PathBuf>| {
+        pack.dictionary_at(path.as_deref())
+            .into_iter()
+            .flat_map(|dictionary| dictionary.entries())
+    };
+    for (variant, canonical) in dictionary(&company.legal_forms) {
+        names.add_legal_form(variant, canonical);
+    }
+    for (word, _) in dictionary(&company.stopwords) {
+        names.add_stopword(word);
+    }
+    for (short, long) in dictionary(&company.abbreviations) {
+        names.add_abbreviation(short, long);
+    }
+    for form in &company.leading_legal_forms {
+        names.add_leading_legal_form(form);
+    }
+    if let Some(word) = &company.ampersand {
+        names.set_ampersand(word);
+    }
+    names
 }

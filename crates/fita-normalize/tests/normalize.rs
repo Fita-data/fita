@@ -89,6 +89,7 @@ fn records_report_warnings_per_attribute() {
         },
     );
     let pack = PackConfig {
+        parts: Default::default(),
         name: "xx".to_string(),
         extends: BTreeMap::from([(
             AttributeType::TaxId,

@@ -14,7 +14,7 @@ PROJECT=$WORK/suppliers-tour
 rm -rf "$WORK"
 mkdir -p "$WORK"
 "$FITA" init "$PROJECT" --pack es >/dev/null || exit 1
-rm "$PROJECT/domains/customers.yaml"
+rm "$PROJECT/domains/customers.yaml" "$PROJECT/rules/customers.yaml"
 cp "$HERE/domains/suppliers.yaml" "$PROJECT/domains/"
 cp "$HERE/sources/"*.yaml "$PROJECT/sources/"
 mkdir -p "$PROJECT/data"

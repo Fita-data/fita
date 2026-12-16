@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use fita_core::{MatchLink, RecordKey};
+use fita_core::{MatchLink, NormalizedRecord, RecordKey};
 use fita_match::cluster;
 
 #[test]
@@ -167,9 +167,11 @@ fn no_rules_means_one_cluster_per_record() {
     ];
     let matching = cluster(&records, &[]);
     assert_eq!(members(&matching.clusters), vec![vec![0], vec![1]]);
-    assert!(cluster(&[], &[merge("r", &["equal(tax_id)"])])
-        .clusters
-        .is_empty());
+    assert!(
+        cluster::<NormalizedRecord>(&[], &[merge("r", &["equal(tax_id)"])])
+            .clusters
+            .is_empty()
+    );
 }
 
 #[test]

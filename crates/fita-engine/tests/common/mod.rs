@@ -97,3 +97,37 @@ pub fn members(store: &MemoryStore) -> Vec<Vec<RecordKey>> {
 pub fn erp(ids: &[&str]) -> Vec<RecordKey> {
     ids.iter().map(|id| RecordKey::new("erp", *id)).collect()
 }
+
+/// `count` records in groups of three that share a tax id and a name, one
+/// in three without a tax id, as `erp.csv`. Every tax id is a made-up CIF of
+/// province 00.
+pub fn synthetic_csv(count: usize) -> String {
+    let mut csv = String::from("id,cif,nombre\n");
+    for i in 0..count {
+        let company = i / 3;
+        let name = format!("Suministros Inventados {company}");
+        // Every third record has no tax id, so names join some groups.
+        let cif = if i % 3 == 2 {
+            String::new()
+        } else {
+            cif(company)
+        };
+        csv.push_str(&format!("{i},{cif},{name}\n"));
+    }
+    csv
+}
+
+/// A made-up CIF of province 00 with its check digit.
+fn cif(number: usize) -> String {
+    let digits = format!("00{:05}", number % 100_000);
+    let mut sum = 0;
+    for (position, digit) in digits.chars().enumerate() {
+        let mut value = digit.to_digit(10).unwrap();
+        if position % 2 == 0 {
+            value *= 2;
+            value = value / 10 + value % 10;
+        }
+        sum += value;
+    }
+    format!("B{digits}{}", (10 - sum % 10) % 10)
+}

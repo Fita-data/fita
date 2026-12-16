@@ -24,9 +24,72 @@ pub fn normalize_name(raw: &str) -> String {
     collapse_whitespace(&cleaned)
 }
 
-/// Normalizes an email address: trims it and lowercases it.
+/// Folds text for comparing without accents or case: uppercases, removes
+/// diacritics (`ç` becomes `C`, `ñ` becomes `N`), writes `l·l` as `LL` and
+/// `ß` as `SS`, and collapses whitespace. Punctuation is kept, so
+/// `C/ Sant Pere, 7` becomes `C/ SANT PERE, 7`. It never depends on the
+/// locale of the system.
+pub fn fold(text: &str) -> String {
+    let mut folded = String::with_capacity(text.len());
+    for c in text.nfd() {
+        if is_combining_mark(c) || c == '·' {
+            continue;
+        }
+        for upper in c.to_uppercase() {
+            folded.extend(upper.nfd().filter(|c| !is_combining_mark(*c)));
+        }
+    }
+    collapse_whitespace(&folded)
+}
+
+/// Titles that can start a person name, such as `Sr.` or `Dr.`.
+const TITLES: [&str; 12] = [
+    "SR", "SRA", "D", "DNA", "DON", "DONA", "SRES", "MR", "MRS", "MS", "DR", "DRA",
+];
+
+/// Normalizes a person name: as [`normalize_name`], without the titles that
+/// start it (`Sr.`, `Dña.`, `Dr.`), and with `SURNAMES, GIVEN` written as
+/// `GIVEN SURNAMES`. `Sra. García López, María` becomes `MARIA GARCIA
+/// LOPEZ`. A title alone is kept.
+pub fn normalize_person_name(raw: &str) -> String {
+    let parts: Vec<&str> = raw.split(',').collect();
+    let ordered = match parts.as_slice() {
+        [surnames, given] if !normalize_name(given).is_empty() => {
+            format!("{} {}", without_titles(given), without_titles(surnames))
+        }
+        _ => raw.to_string(),
+    };
+    without_titles(&ordered)
+}
+
+/// [`normalize_name`] of `text` without the titles that start it, unless
+/// nothing else is left.
+fn without_titles(text: &str) -> String {
+    let name = normalize_name(text);
+    let words: Vec<&str> = name.split(' ').collect();
+    let titles = words
+        .iter()
+        .take_while(|word| TITLES.contains(word))
+        .count()
+        .min(words.len().saturating_sub(1));
+    words[titles..].join(" ")
+}
+
+/// Normalizes an email address: trims it, lowercases it, and keeps only the
+/// address of `"Ana" <ana@example.com>` or `mailto:ana@example.com`.
 pub fn normalize_email(raw: &str) -> String {
-    raw.trim().to_lowercase()
+    let mut text = raw.trim();
+    if let (Some(open), Some(close)) = (text.rfind('<'), text.rfind('>')) {
+        if open < close {
+            text = text[open + 1..close].trim();
+        }
+    }
+    let lower = text.to_lowercase();
+    let mut address = lower.as_str();
+    while let Some(rest) = address.strip_prefix("mailto:") {
+        address = rest.trim_start();
+    }
+    address.trim().to_string()
 }
 
 /// Normalizes a tax id: keeps ASCII letters and digits, uppercased. Country
@@ -57,10 +120,12 @@ pub fn normalize_phone(raw: &str) -> String {
 /// Check digits and national formats are left to the packs.
 pub fn normalize_iban(raw: &str) -> String {
     let clean = upper_alphanumeric(raw);
-    match clean.strip_prefix("IBAN") {
-        Some(rest) if !rest.is_empty() => rest.to_string(),
-        _ => clean,
+    // Every leading `IBAN`, so normalizing twice changes nothing.
+    let mut rest = clean.as_str();
+    while let Some(after) = rest.strip_prefix("IBAN").filter(|after| !after.is_empty()) {
+        rest = after;
     }
+    rest.to_string()
 }
 
 /// Normalizes a BIC (SWIFT code) as ISO 9362 writes it: uppercase ASCII

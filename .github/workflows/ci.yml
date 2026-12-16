@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, v0.1]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,77 +12,271 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
-# fita uses fita-pack by path (../fita-packs), so every job checks out
-# both repositories side by side and runs inside fita/.
-defaults:
-  run:
-    working-directory: fita
-
 jobs:
   fmt:
-    name: fmt
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: fita
-      - uses: actions/checkout@v4
-        with:
-          repository: Fita-data/fita-packs
-          path: fita-packs
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt
       - run: cargo fmt --all -- --check
 
   clippy:
-    name: clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          path: fita
-      - uses: actions/checkout@v4
-        with:
-          repository: Fita-data/fita-packs
-          path: fita-packs
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: fita
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   test:
-    name: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test --workspace --all-features
+
+  msrv:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          path: fita
-      - uses: actions/checkout@v4
-        with:
-          repository: Fita-data/fita-packs
-          path: fita-packs
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: fita
-      - run: cargo test --workspace
+          toolchain: "1.89"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo check --workspace
 
   deny:
-    name: cargo-deny
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
-          path: fita
-      - uses: actions/checkout@v4
-        with:
-          repository: Fita-data/fita-packs
-          path: fita-packs
-      - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          manifest-path: fita/Cargo.toml
           command: check
+
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  docs-snippets:
+    # Runs the sh blocks of the README in order with the binary just built,
+    # so that every command it shows keeps working.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --release -p fita
+      - run: scripts/run-snippets.sh README.md
+        env:
+          FITA: target/release/fita
+
+  examples:
+    # Runs the README of each folder in examples/ with the binary just built.
+    runs-on: ubuntu-latest
+    env:
+      FITA: target/release/fita
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: cargo build --release -p fita
+      - run: pip install -r examples/dbt/requirements.txt
+      - name: demo
+        run: |
+          "$FITA" init "$RUNNER_TEMP/demo" --demo
+          SNIPPETS_FROM="$RUNNER_TEMP/demo" scripts/run-snippets.sh examples/demo/README.md
+      - name: excel-and-csv
+        run: SNIPPETS_FROM=examples/excel-and-csv scripts/run-snippets.sh examples/excel-and-csv/README.md
+      - name: postgres
+        # Docker and the postgres:// URL are what this example is about.
+        run: scripts/run-snippets.sh examples/postgres/README.md
+        env:
+          SNIPPETS_FROM: examples/postgres
+          SNIPPETS_SKIP: '^[[:space:]]*(brew|curl|cargo install|powershell)[[:space:]]'
+      - name: dbt
+        run: SNIPPETS_FROM=examples/dbt scripts/run-snippets.sh examples/dbt/README.md
+      - name: rules-tour
+        # The tour shows errors on purpose; it must still get to the runs.
+        run: |
+          sh examples/rules-tour/tour.sh "$FITA" > tour.log
+          grep -q '^\$ fita run' tour.log
+
+  acceptance:
+    # The scripts of acceptance/ with the binary just built (spec 16).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --release -p fita
+      - run: echo "FITA=$PWD/target/release/fita" >> "$GITHUB_ENV"
+      - run: acceptance/demo.sh
+      - run: acceptance/own-data.sh
+      - run: acceptance/mcp.sh
+        if: runner.os != 'Windows'
+      - run: acceptance/determinism.sh "hashes-${{ runner.os }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hashes-${{ runner.os }}
+          path: hashes-${{ runner.os }}.txt
+
+  determinism:
+    # The exports of the demo are the same on every system.
+    needs: acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hashes-*
+          merge-multiple: true
+      - run: |
+          cat hashes-*.txt
+          test "$(cat hashes-*.txt | sort -u | wc -l)" -eq "$(wc -l < hashes-Linux.txt)"
+
+  acceptance-services:
+    # The acceptance scripts that need a PostgreSQL server or dbt.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres-de-prueba
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres-de-prueba
+      PGDATABASE: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fita-data/fita-dbt
+          path: fita-dbt
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: cargo build --release -p fita
+      - run: pip install -r acceptance/requirements.txt
+      - run: acceptance/postgres.sh
+        env:
+          FITA: ${{ github.workspace }}/target/release/fita
+      - run: acceptance/dbt.sh
+        env:
+          FITA: ${{ github.workspace }}/target/release/fita
+          FITA_DBT: ${{ github.workspace }}/fita-dbt
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Packages and verifies every crate in dependency order, each against
+      # the packages before it.
+      # Its own target folder: the packaged crates keep the same name and
+      # version between runs, and a cached build of an older one would be
+      # used in place of the new one.
+      - run: cargo publish --workspace --dry-run
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/publish
+      # The release still plans and one of its archives still builds.
+      - name: Install dist
+        run: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.34.0/cargo-dist-installer.sh | sh"
+      - run: dist plan
+      - run: dist build --artifacts=local --target x86_64-unknown-linux-gnu
+
+  bench:
+    # fita-bench small with the starting rules: fails if pair F1 drops more
+    # than 0.5 points from bench/baseline.json or any trap pair is joined.
+    # Changing the baseline is its own commit, with the reason in its message.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Fita-data/fita-bench
+          path: fita-bench
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            fita-bench -> target
+      - run: cargo build --release -p fita
+      - run: cargo build --release --manifest-path fita-bench/Cargo.toml
+      - name: Run small
+        run: >
+          fita-bench/target/release/fita-bench run --dataset small
+          --root fita-bench --fita target/release/fita --results bench-results
+      - name: Compare with bench/baseline.json
+        run: >
+          fita-bench/target/release/fita-bench check
+          --result bench-results/*/small.json --baseline bench/baseline.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-small
+          path: bench-results
+
+  postgres:
+    runs-on: ubuntu-latest
+    env:
+      FITA_TEST_PG_URL: postgres://fita_reader:lector-de-prueba@127.0.0.1:5432/fita_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Start PostgreSQL 16 with a self-signed certificate
+        run: |
+          mkdir -p "$RUNNER_TEMP/pg"
+          openssl req -new -x509 -days 1 -nodes -subj "/CN=localhost" \
+            -keyout "$RUNNER_TEMP/pg/server.key" -out "$RUNNER_TEMP/pg/server.crt"
+          chmod 600 "$RUNNER_TEMP/pg/server.key"
+          sudo chown 999:999 "$RUNNER_TEMP/pg/server.key" "$RUNNER_TEMP/pg/server.crt"
+          docker run -d --name pg -p 5432:5432 \
+            -e POSTGRES_PASSWORD=postgres \
+            -v "$RUNNER_TEMP/pg:/certs:ro" \
+            postgres:16 \
+            -c ssl=on -c ssl_cert_file=/certs/server.crt -c ssl_key_file=/certs/server.key
+          for _ in $(seq 30); do
+            docker exec pg pg_isready -U postgres -h 127.0.0.1 && break
+            sleep 1
+          done
+          docker exec -i pg psql -U postgres -v ON_ERROR_STOP=1 -q \
+            < crates/fita-connect/tests/fixtures/pg/seed.sql
+      - run: cargo test --release -p fita-connect --test postgres -- --ignored
+      - run: cargo test -p fita --test sources_postgres -- --ignored

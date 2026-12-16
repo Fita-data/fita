@@ -13,6 +13,8 @@ pub struct BundledPack {
     pub name: String,
     /// Its entry for `packs:` in `fita.yaml`, such as `es@0.1`.
     pub entry: String,
+    /// Its full version, such as `0.1.0`.
+    pub version: String,
     /// Its files as (path relative to the project, content): the manifest at
     /// `packs/<name>/pack.yaml` and its dictionaries.
     pub files: Vec<(String, &'static str)>,
@@ -50,8 +52,9 @@ pub fn bundled_packs() -> Vec<BundledPack> {
             Some(BundledPack {
                 name: bundle.name.to_string(),
                 entry: entry(&pack.manifest),
+                version: pack.manifest.version.to_string(),
                 files,
-                config: to_pack_config(&pack.manifest).config,
+                config: to_pack_config(&pack).config,
             })
         })
         .collect()

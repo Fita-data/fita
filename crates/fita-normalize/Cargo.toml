@@ -3,12 +3,30 @@ name = "fita-normalize"
 description = "Attribute types and normalizers for Fita"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-normalize"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "normalization", "data-quality"]
+categories = ["text-processing"]
 
 [dependencies]
 fita-core.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 unicode-normalization.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+# Only for the benchmark and the speed check, which need the real packs. A
+# path without version, so publishing leaves it out.
+fita-config = { path = "../fita-config" }
+fita-core.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "normalize"
+harness = false

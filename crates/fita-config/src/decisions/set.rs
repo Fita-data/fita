@@ -6,8 +6,9 @@ use super::contradictions;
 
 /// Manual decisions of a domain, loaded from `decisions/<domain>.yaml`.
 ///
-/// Golden record ids are not stable between runs, so a decision names the
-/// two source records it is about, not a golden record.
+/// A decision names the two source records it is about, not a golden
+/// record: a golden record id can be retired when records join or split,
+/// a pair of records always means the same.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DecisionSet {
     /// Domain the decisions apply to.

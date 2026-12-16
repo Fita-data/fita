@@ -1,0 +1,102 @@
+{
+  "$defs": {
+    "Attribute": {
+      "additionalProperties": false,
+      "description": "One attribute of a domain.",
+      "properties": {
+        "case_sensitive": {
+          "description": "Whether rules compare its values with their case, instead of the\nproject's choice.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "kinds": {
+          "default": [],
+          "description": "Kinds the values must be, as the pack validator reports them.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Name of the attribute, used in mappings and rules.",
+          "type": "string"
+        },
+        "pad": {
+          "description": "Only for `code`: pads values of only digits with zeros on the left\nto this width, such as 5 for Spanish postcodes a spreadsheet saved\nas numbers.",
+          "format": "uint8",
+          "maximum": 64,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "personal": {
+          "default": false,
+          "description": "Whether the values are personal data, kept out of logs and messages.",
+          "type": "boolean"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Role"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the attribute means to fita. `country`: its value is the\ncountry of the record, which picks the pack that normalizes it. A\n`code` attribute named `country` has this role without saying so."
+        },
+        "type": {
+          "description": "Type of the values: tax_id, company_name, person_name, address,\nphone, email, iban, bic, amount, date, code or text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "What an attribute means to fita.",
+      "oneOf": [
+        {
+          "const": "country",
+          "description": "The country of the record.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/domain.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A domain, such as customers or suppliers: `domains/<name>.yaml`.",
+  "properties": {
+    "attributes": {
+      "description": "The attributes of a golden record.",
+      "items": {
+        "$ref": "#/$defs/Attribute"
+      },
+      "type": "array"
+    },
+    "name": {
+      "description": "Name of the domain, used in commands such as `fita run customers`.",
+      "type": "string"
+    },
+    "prefix": {
+      "description": "Prefix of the golden record ids, such as `cus` for `cus_00001`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "prefix",
+    "attributes"
+  ],
+  "title": "Fita domain (domains/*.yaml)",
+  "type": "object"
+}

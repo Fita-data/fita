@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/domain.schema.json
+name: customers
+prefix: cus
+attributes:
+  - { name: tax_id, type: tax_id }
+  - { name: legal_name, type: company_name }
+  - { name: email, type: email, personal: true }
+  - { name: phone, type: phone, personal: true }
+  - { name: postcode, type: code }
+  - { name: city, type: text }

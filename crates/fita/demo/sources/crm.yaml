@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/source.schema.json
+name: crm
+domain: customers
+connector:
+  type: csv
+  path: data/crm.csv
+key: crm_id
+modified_at: last_modified
+mapping:
+  tax_id: vat
+  legal_name: company
+  email: contact_email
+  phone: phone
+  city: city

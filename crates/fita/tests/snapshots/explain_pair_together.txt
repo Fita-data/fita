@@ -1,0 +1,9 @@
+billing/1015 and crm/CRM-001 are in the same golden record cus_00016, joined by:
+  billing/1015 - crm/CRM-001  same_email (confidence 0.90)
+    equal(email): administracion@quirelo15.example = administracion@quirelo15.example ✓
+Rules on the pair:
+  same_tax_id (merge): they share no key, so the rule does not compare them
+    equal(tax_id): B00006551 ≠ (empty) ✗
+    valid(tax_id): B00006551 valid, (empty) not valid ✗
+  same_email (merge): every condition holds
+    equal(email): administracion@quirelo15.example = administracion@quirelo15.example ✓

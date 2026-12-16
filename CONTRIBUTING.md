@@ -1,4 +1,4 @@
-# Contributing to Fita
+# Contributing to fita
 
 Thanks for helping. This file covers how changes get in. For how the code is organized and how to work on it, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -19,6 +19,23 @@ Keep them short and plain, written like a person explaining the change to a coll
 - If the change needs context, leave a blank line and write two or three sentences about why. Skip the body when the subject says it all.
 - No prefixes, tags, emojis or generated summaries. No trailers except `Signed-off-by`.
 - One logical change per commit. Squash fixup commits before merging.
+
+## Checks
+
+Run these before asking for review. CI runs the same, plus the benchmark when matching changes.
+
+```sh
+cargo fmt --all
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+cargo deny check
+```
+
+Tests go in each crate's `tests/` folder, with invented data only. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the setup, the PostgreSQL tests and the files that are generated.
+
+## Country packs
+
+Rules for a country's tax ids, company names, addresses and phones live in [fita-packs](https://github.com/Fita-data/fita-packs), which explains how to add a country. Open an issue there with the Country pack form first, so two people do not write the same pack.
 
 ## Pull requests
 

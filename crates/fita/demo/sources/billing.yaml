@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/source.schema.json
+name: billing
+domain: customers
+connector:
+  type: csv
+  path: data/billing.csv
+  separator: ";"
+key: id
+modified_at: actualizado
+mapping:
+  tax_id: nif
+  legal_name: razon_social
+  email: email
+  phone: telefono
+  postcode: cp
+  city: poblacion

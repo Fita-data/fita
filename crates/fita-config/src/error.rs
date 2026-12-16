@@ -13,16 +13,66 @@ pub struct Issue {
     pub column: Option<usize>,
     /// What is wrong.
     pub message: String,
+    /// What kind of problem it is, stable in `snake_case`, such as
+    /// `unknown_key`: one of [`Issue::CODES`].
+    pub code: &'static str,
 }
 
 impl Issue {
+    /// Every code an issue can have, with what it means.
+    pub const CODES: &'static [(&'static str, &'static str)] = &[
+        (
+            "invalid_config",
+            "A value or a combination of values the project cannot have.",
+        ),
+        (
+            "invalid_yaml",
+            "The file is not valid YAML, or a value has the wrong type.",
+        ),
+        (
+            "unknown_key",
+            "A key the file format does not have, often a typo.",
+        ),
+        (
+            "unsupported_key",
+            "A documented key that this version accepts and ignores.",
+        ),
+        (
+            "unsupported_secret",
+            "`${secret:name}`, reserved for a later version.",
+        ),
+        (
+            "row_order_ids",
+            "`key: _row`: record ids depend on the order of the rows.",
+        ),
+        (
+            "config_warning",
+            "Something that works, but is likely not what was meant.",
+        ),
+        (
+            "missing_variable",
+            "An environment variable a source names is not set.",
+        ),
+        (
+            "source_unreadable",
+            "A source cannot be opened, or lacks a column it maps.",
+        ),
+    ];
+
     pub(crate) fn new(path: impl Into<PathBuf>, message: impl Into<String>) -> Self {
         Self {
             path: path.into(),
             line: None,
             column: None,
             message: message.into(),
+            code: "invalid_config",
         }
+    }
+
+    /// The same issue with `code`.
+    pub fn with_code(mut self, code: &'static str) -> Self {
+        self.code = code;
+        self
     }
 
     /// An issue at a place in the file. `column` is ignored without `line`.
@@ -37,6 +87,7 @@ impl Issue {
             line,
             column: line.and(column),
             message: message.into(),
+            code: "invalid_config",
         }
     }
 }

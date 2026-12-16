@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>{{ t.report }} · {{ project }} · {{ domain }}</title>
+<style>{{ css|safe }}</style>
+</head>
+<body>
+<header class="band">
+<div class="inner">
+<h1>{{ t.report }}</h1>
+<p>{{ project }} · {{ t.domain }} {{ domain }} · {{ t.run }} {{ run }}{% if !ran_at.is_empty() %} · {{ ran_at }}{% endif %}</p>
+<p class="sources">{{ t.sources }}: {{ sources }}</p>
+</div>
+</header>
+<main>
+{% if masked %}
+<div class="notice"><p>{{ t.masked_notice }}</p></div>
+{% else %}
+<div class="notice">
+<p>{{ t.personal_notice }}</p>
+<button type="button" class="action" id="hide-values" aria-pressed="false" data-hide="{{ t.hide_values }}" data-show="{{ t.show_values }}" hidden>{{ t.hide_values }}</button>
+</div>
+{% endif %}
+{% if rules_changed %}
+<div class="notice"><p>{{ t.rules_changed }}</p></div>
+{% endif %}
+<section aria-labelledby="summary-h">
+<h2 id="summary-h" hidden>{{ t.report }}</h2>
+<dl class="figures">
+{% for figure in figures %}<div class="figure"><dt>{{ figure.label }}</dt><dd>{{ figure.value }}</dd></div>
+{% endfor %}</dl>
+<p class="headline">{{ headline }}</p>
+</section>
+<section aria-labelledby="findings-h">
+<h2 id="findings-h">{{ t.findings }}</h2>
+{% if cards.is_empty() %}<p class="none">{{ t.no_findings }}</p>{% else %}<p><button type="button" id="expand-all" class="action" hidden>{{ t.open_examples }}</button></p>{% endif %}
+{% for card in cards %}
+<article class="card">
+<header>
+<span class="label {{ card.class }}"><span aria-hidden="true">{{ card.icon }}</span> {{ card.label }}</span>
+<h3>{{ card.title }}</h3>
+<span class="count">{{ card.count }} · {{ card.affected }}</span>
+</header>
+<code>{{ card.code }}</code>
+{% if !card.examples.is_empty() %}
+<details>
+<summary>{{ t.examples }} ({{ card.examples.len() }})</summary>
+<table>
+<thead><tr><th scope="col">{{ t.subject }}</th><th scope="col">{{ t.detail }}</th><th scope="col">{{ t.record_keys }}</th></tr></thead>
+<tbody>
+{% for row in card.examples %}<tr><td class="value">{{ row.subject }}</td><td class="value">{{ row.detail }}</td><td class="records">{{ row.records }}</td></tr>
+{% endfor %}</tbody>
+</table>
+</details>
+{% endif %}
+</article>
+{% endfor %}
+</section>
+<div class="charts">
+<section aria-labelledby="overlap-h">
+<h2 id="overlap-h">{{ t.overlap }}</h2>
+{{ overlap_svg|safe }}
+<table>
+<caption hidden>{{ t.overlap_desc }}</caption>
+<thead><tr><th scope="col">{{ t.source }}</th>{% for source in overlap_sources %}<th scope="col" class="number">{{ source }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for (source, cells) in overlap_rows %}<tr><th scope="row">{{ source }}</th>{% for cell in cells %}<td class="number">{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+</section>
+<section aria-labelledby="sizes-h">
+<h2 id="sizes-h">{{ t.sizes }}</h2>
+{{ sizes_svg|safe }}
+<table>
+<caption hidden>{{ t.sizes_desc }}</caption>
+<thead><tr><th scope="col" class="number">{{ t.members }}</th><th scope="col" class="number">{{ t.golden_records }}</th></tr></thead>
+<tbody>
+{% for (members, count) in size_rows %}<tr><td class="number">{{ members }}</td><td class="number">{{ count }}</td></tr>
+{% endfor %}</tbody>
+</table>
+</section>
+</div>
+<section aria-labelledby="quality-h">
+<h2 id="quality-h">{{ t.quality }}</h2>
+<table class="sortable">
+<thead><tr><th scope="col">{{ t.source }}</th><th scope="col">{{ t.attribute }}</th><th scope="col" class="number">{{ t.members }}</th><th scope="col">{{ t.empty }}</th><th scope="col">{{ t.valid }}</th><th scope="col">{{ t.in_rules }}</th></tr></thead>
+<tbody>
+{% for row in quality %}<tr><td>{{ row.source }}</td><td>{{ row.attribute }}</td><td class="number">{{ row.records }}</td><td data-sort="{{ row.empty }}"><span class="bar" aria-hidden="true"><span class="empty" style="width:{{ row.empty }}%"></span></span>{{ row.empty }} %</td>{% match row.valid %}{% when Some(valid) %}<td data-sort="{{ valid }}"><span class="bar" aria-hidden="true"><span class="valid" style="width:{{ valid }}%"></span></span>{{ valid }} %</td>{% when None %}<td data-sort="-1">{{ t.not_checked }}</td>{% endmatch %}<td>{% if row.in_rules %}{{ t.yes }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+</section>
+<section aria-labelledby="next-h" class="next">
+<h2 id="next-h">{{ t.next }}</h2>
+{% if review %}<p>{{ t.next_review }}</p><code>fita review list {{ domain }}</code>{% endif %}
+<p>{{ t.next_explain }}</p><code>fita explain {{ domain }} {% match explain %}{% when Some(id) %}{{ id }}{% when None %}&lt;id&gt;{% endmatch %}</code>
+<p>{{ t.next_export }}</p><code>fita export {{ domain }} --format xlsx --out {{ domain }}.xlsx</code>
+<p><a href="https://fita-data.github.io/fita-docs/">{{ t.next_docs }}</a></p>
+</section>
+</main>
+<footer>{{ t.generated }} {{ version }} · {{ t.product }} · {{ date }}</footer>
+<script>{{ script|safe }}</script>
+</body>
+</html>

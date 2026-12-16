@@ -176,6 +176,6 @@ rules:
     assert!(not_valid.never_merge);
     let skipped = &not_valid.values["tax_id"];
     assert_eq!(skipped.len(), 1);
-    assert_eq!(skipped["invalid_check_digit"], 1);
+    assert_eq!(skipped["W_INVALID_CHECK_DIGIT"], 1);
     assert!(!summary.not_valid_by_rule.contains_key("same_name"));
 }

@@ -1,0 +1,14 @@
+Golden record cus_00016
+Values:
+  city        Bilbao  from crm/CRM-001 (source(crm, billing))
+  email       administracion@quirelo15.example  from crm/CRM-001 (source(crm, billing))
+  legal_name  LIMPIEZAS QUIRELO SCOOP  from billing/1015 (source(billing))
+  phone       +34650000015  from crm/CRM-001 (most_recent)
+  postcode    48001  from billing/1015 (first_non_empty)
+  tax_id      B00006551  from billing/1015 (source(billing, crm))
+Members:
+  billing/1015  city=Bilbao, email=administracion@quirelo15.example, legal_name=LIMPIEZAS QUIRELO SCOOP, phone=+34650000015, postcode=48001, tax_id=B00006551
+  crm/CRM-001  city=Bilbao, email=administracion@quirelo15.example, legal_name=LIMPIEZAS QUIRELO S COOP, phone=+34650000015
+Links:
+  billing/1015 - crm/CRM-001  same_email (confidence 0.90)
+    equal(email): administracion@quirelo15.example = administracion@quirelo15.example ✓

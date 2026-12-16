@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: customers
+    columns:
+      - name: master_id
+        data_tests: [unique, not_null]
+  - name: customer_source_ids
+    columns:
+      - name: master_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('customers')
+                field: master_id

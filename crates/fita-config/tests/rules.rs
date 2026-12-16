@@ -482,7 +482,7 @@ survivorship:
 ";
     assert_eq!(
         load_errors(&with("rules/customers.yaml", rules)),
-        ["rules/customers.yaml:3:24: survivorship of \"email\": unknown survivorship strategy \"newest\""]
+        ["rules/customers.yaml:3:24: survivorship of \"email\": unknown survivorship strategy \"newest\"; strategies are most_recent, most_frequent, valid, longest, first_non_empty, source(...)"]
     );
 }
 
@@ -517,7 +517,7 @@ fn most_frequent_is_a_survivorship_strategy() {
 domain: customers
 survivorship:
   email: [most_frequent]
-  tax_id: [longest, most_recent]
+  tax_id: [pinned, most_recent]
 ";
     let project = load_ok(&with("rules/customers.yaml", rules));
     let set = project.rules_of("customers").unwrap();
@@ -528,6 +528,6 @@ survivorship:
     let warnings: Vec<String> = project.warnings.iter().map(ToString::to_string).collect();
     assert_eq!(
         warnings,
-        ["rules/customers.yaml:4:12: survivorship of \"tax_id\": longest is not supported yet and is skipped"]
+        ["rules/customers.yaml:4:12: survivorship of \"tax_id\": pinned is not supported yet and is skipped"]
     );
 }

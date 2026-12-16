@@ -5,7 +5,7 @@ mod evaluate;
 
 use std::fmt;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::arguments::{attribute_name, written_value, wrong_arguments};
 use super::{Definition, Function};
@@ -72,8 +72,8 @@ impl<'a> Function<'a> for InList<'a> {
 
     fn evaluate(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         evaluate::evaluate(self, left, right, case)

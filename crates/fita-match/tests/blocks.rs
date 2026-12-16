@@ -3,9 +3,25 @@
 mod common;
 
 use common::*;
-use fita_match::{cluster, OversizedBlock, MAX_BLOCK_SIZE};
+use fita_config::MatchRule;
+use fita_core::NormalizedRecord;
+use fita_match::{cluster_with_options, MatchOptions, Matching, OversizedBlock};
 
-fn same_code(count: usize) -> Vec<fita_core::NormalizedRecord> {
+/// A small limit, so the tests stay fast.
+const MAX_BLOCK_SIZE: usize = 40;
+
+fn cluster(records: &[NormalizedRecord], rules: &[MatchRule]) -> Matching {
+    cluster_with_options(
+        records,
+        rules,
+        &[],
+        &MatchOptions {
+            max_block_size: MAX_BLOCK_SIZE,
+        },
+    )
+}
+
+fn same_code(count: usize) -> Vec<NormalizedRecord> {
     (0..count)
         .map(|i| record(&i.to_string(), &[("code", "same")]))
         .collect()
@@ -73,4 +89,26 @@ fn records_that_cannot_be_valid_make_no_group() {
     // Without valid(tax_id) the placeholder group is too large to compare.
     let without = [merge("same_tax_id", &["equal(tax_id)"])];
     assert_eq!(cluster(&records, &without).oversized_blocks.len(), 1);
+}
+
+#[test]
+fn the_default_limit_is_five_thousand() {
+    assert_eq!(MatchOptions::default().max_block_size, 5_000);
+}
+
+#[test]
+fn a_pair_two_rules_block_together_is_compared_once() {
+    // Both rules group 0 and 1; the pair gets one link, credited to the
+    // first rule that holds.
+    let records = vec![
+        record("0", &[("code", "a"), ("email", "x@example.com")]),
+        record("1", &[("code", "a"), ("email", "x@example.com")]),
+    ];
+    let rules = [
+        merge("same_email", &["equal(email)"]),
+        merge("same_code", &["equal(code)"]),
+    ];
+    let matching = cluster(&records, &rules);
+    assert_eq!(matching.clusters.len(), 1);
+    assert_eq!(reasons(&matching.clusters[0]), ["same_email"]);
 }

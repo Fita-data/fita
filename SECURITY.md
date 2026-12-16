@@ -1,6 +1,6 @@
 # Security policy
 
-Fita stores master data that often includes personal data, and it runs with read access to core company systems. We take reports seriously.
+fita stores master data that often includes personal data, and it runs with read access to core company systems. We take reports seriously.
 
 ## Reporting a vulnerability
 

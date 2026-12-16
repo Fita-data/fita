@@ -2,7 +2,8 @@
 
 use fita_normalize::{Functions, Validation, Warning};
 
-/// Every function `fita-packs` provides, ready for
+/// Every function `fita-packs` provides, and its list of free email
+/// domains, ready for
 /// [`PackSet::new`](fita_normalize::PackSet::new).
 pub fn pack_functions() -> Functions {
     let mut functions = Functions::new();
@@ -33,5 +34,6 @@ pub fn pack_functions() -> Functions {
             }
         });
     }
+    functions.add_free_email_domains(fita_pack::free_email_domains());
     functions
 }

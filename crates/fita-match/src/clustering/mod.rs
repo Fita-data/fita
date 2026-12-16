@@ -21,7 +21,7 @@ mod manual;
 mod review;
 
 use fita_config::{MatchRule, RuleAction, MANUAL_RULE};
-use fita_core::{Decision, MatchLink, NormalizedRecord, ReviewItem};
+use fita_core::{Decision, MatchLink, RecordView, ReviewItem};
 
 use crate::decision::Edge;
 use crate::{BlockedByDecision, BlockedLink, Cluster};
@@ -41,7 +41,7 @@ pub(crate) struct Clustered {
 /// Runs the steps described above. `edges` index `deciding_rules` and come
 /// sorted.
 pub(crate) fn cluster(
-    records: &[NormalizedRecord],
+    records: &[&dyn RecordView],
     deciding_rules: &[&MatchRule],
     never_rules: &[&MatchRule],
     edges: &[Edge],
@@ -80,8 +80,8 @@ pub(crate) fn cluster(
             }
             Some(Blocker::Rule(never_merge)) => {
                 blocked.push(BlockedLink {
-                    left: records[edge.left].key.clone(),
-                    right: records[edge.right].key.clone(),
+                    left: records[edge.left].key().clone(),
+                    right: records[edge.right].key().clone(),
                     rule: rule.name.clone(),
                     never_merge: never_merge.clone(),
                 });
@@ -89,8 +89,8 @@ pub(crate) fn cluster(
                 queue.propose(edge, Some(never_merge));
             }
             Some(Blocker::Rejection(rejected)) => blocked_by_decisions.push(BlockedByDecision {
-                left: records[edge.left].key.clone(),
-                right: records[edge.right].key.clone(),
+                left: records[edge.left].key().clone(),
+                right: records[edge.right].key().clone(),
                 rule: rule.name.clone(),
                 rejected,
             }),
@@ -110,7 +110,7 @@ pub(crate) fn cluster(
 fn first_blocker(
     constraints: &[&dyn CannotLink],
     groups: &mut Groups,
-    records: &[NormalizedRecord],
+    records: &[&dyn RecordView],
     left_root: usize,
     right_root: usize,
 ) -> Option<Blocker> {
@@ -120,15 +120,15 @@ fn first_blocker(
 }
 
 fn link(
-    records: &[NormalizedRecord],
+    records: &[&dyn RecordView],
     left: usize,
     right: usize,
     rule: &str,
     confidence: f64,
 ) -> MatchLink {
     MatchLink {
-        left: records[left].key.clone(),
-        right: records[right].key.clone(),
+        left: records[left].key().clone(),
+        right: records[right].key().clone(),
         rule: rule.to_string(),
         confidence,
     }

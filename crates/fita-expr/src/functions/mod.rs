@@ -35,14 +35,14 @@ pub(crate) mod prefix;
 pub(crate) mod score;
 pub(crate) mod similarity;
 pub(crate) mod suffix;
-mod suggest;
+pub(crate) mod suggest;
 pub(crate) mod token_set;
 pub(crate) mod valid;
 mod values;
 
 use std::fmt;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use crate::syntax::{self, Call, Syntax};
 use crate::{CaseSensitive, Condition, Key, ParseError, Schema};
@@ -84,12 +84,19 @@ pub(crate) trait Function<'a> {
     }
 
     /// Tells whether it holds for `left` and `right`.
-    fn evaluate(
+    fn evaluate(&self, left: &dyn RecordView, right: &dyn RecordView, case: &CaseSensitive)
+        -> bool;
+
+    /// The number a score function measures on `left` and `right`, when
+    /// both have a value. Only score functions give one.
+    fn measure(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
-        case: &CaseSensitive,
-    ) -> bool;
+        _left: &dyn RecordView,
+        _right: &dyn RecordView,
+        _case: &CaseSensitive,
+    ) -> Option<f64> {
+        None
+    }
 }
 
 /// Builds the [`Condition`] of one function from a call: the factory each

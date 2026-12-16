@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Data quality report · demo · customers</title>
+<style>/* Gathered palette "Tinta y salvia". One light theme, as the brand. */
+:root {
+  --bg: #F0F3F7;
+  --surface: #F9FAFC;
+  --ink: #1C222C;
+  --muted: #565B64;
+  --line: #D1D4DB;
+  --grid: #DCE0E6;
+  --brand: #243554;
+  --on-brand: #F9FAFC;
+  --band-muted: #BAC5D8;
+  --out: #488456;
+  --ok: #2F6B3D;
+  --ok-bg: #DFEEE2;
+  --warn: #8A5A12;
+  --warn-bg: #F6EBD7;
+  --bad: #9B2C2C;
+  --bad-bg: #F7E1E1;
+}
+@font-face{font-family:"Sora";font-style:normal;font-weight:400 600;font-display:swap;src:url(data:font/woff2;base64,…) format("woff2");}
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Sora", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+a { color: var(--brand); }
+a:focus-visible, button:focus-visible, summary:focus-visible, th button:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+.band {
+  background: var(--brand);
+  color: var(--on-brand);
+  padding: 2rem 1.5rem 1.75rem;
+}
+.band .inner, main, footer { max-width: 72rem; margin: 0 auto; }
+.band h1 { margin: 0 0 .25rem; font-size: 1.75rem; font-weight: 600; }
+.band p { margin: 0; color: var(--band-muted); }
+.band .sources { margin-top: .5rem; }
+main { padding: 1.5rem; }
+h2 { font-size: 1.25rem; font-weight: 600; margin: 2.25rem 0 .75rem; }
+h3 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+.notice {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  padding: .75rem 1rem;
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+}
+.notice p { margin: 0; }
+.notice .action { margin-top: .5rem; }
+.action {
+  font: inherit;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--brand);
+  border-radius: 4px;
+  padding: .25rem .75rem;
+  cursor: pointer;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+.figure {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+}
+.figure dt { color: var(--muted); font-size: .9rem; }
+.figure dd { margin: .25rem 0 0; font-size: 2rem; font-weight: 600; }
+.headline { font-size: 1.15rem; margin: 1.25rem 0 0; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+  margin: 0 0 1rem;
+}
+.card header { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; }
+.card .count { margin-left: auto; color: var(--muted); }
+.card code { font-size: .85rem; color: var(--muted); }
+.label {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 0 .5rem;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.critical { color: var(--bad); background: var(--bad-bg); }
+.warning { color: var(--warn); background: var(--warn-bg); }
+.info { color: var(--ok); background: var(--ok-bg); }
+details { margin-top: .75rem; }
+summary { cursor: pointer; color: var(--brand); }
+table { border-collapse: collapse; width: 100%; margin-top: .5rem; font-size: .9rem; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+td.number, th.number { text-align: right; }
+th button {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.records { color: var(--muted); font-size: .85rem; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+svg text { fill: var(--ink); font-family: inherit; font-size: 12px; }
+.bar { display: inline-block; width: 6rem; height: .6rem; background: var(--grid); vertical-align: middle; margin-right: .5rem; }
+.bar span { display: block; height: 100%; }
+.bar .empty { background: var(--brand); }
+.bar .valid { background: var(--out); }
+.next code {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: .5rem .75rem;
+  margin: .25rem 0 .75rem;
+  overflow-x: auto;
+}
+.none { color: var(--muted); }
+footer { padding: 1.5rem; color: var(--muted); font-size: .9rem; }
+body.hide-values .value { filter: blur(5px); }
+@media print {
+  body { background: #fff; }
+  .band { background: #fff; color: var(--ink); border-bottom: 2px solid var(--brand); }
+  .band p { color: var(--muted); }
+  .action { display: none; }
+  details { display: block; }
+  details > * { display: block; }
+  .card, .figure { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="inner">
+<h1>Data quality report</h1>
+<p>demo · Domain customers · run 2 · <ran_at></p>
+<p class="sources">Sources: billing, crm</p>
+</div>
+</header>
+<main>
+
+<div class="notice">
+<p>This report contains data from your sources. Share it with --mask-personal.</p>
+<button type="button" class="action" id="hide-values" aria-pressed="false" data-hide="Hide values on screen" data-show="Show values" hidden>Hide values on screen</button>
+</div>
+
+
+<section aria-labelledby="summary-h">
+<h2 id="summary-h" hidden>Data quality report</h2>
+<dl class="figures">
+<div class="figure"><dt>Records read</dt><dd>55</dd></div>
+<div class="figure"><dt>Distinct entities</dt><dd>40</dd></div>
+<div class="figure"><dt>Duplicates</dt><dd>27 %</dd></div>
+<div class="figure"><dt>Critical findings</dt><dd>1</dd></div>
+</dl>
+<p class="headline">Your 2 sources hold 55 records for 40 distinct customers: 27 % are duplicates.</p>
+</section>
+<section aria-labelledby="findings-h">
+<h2 id="findings-h">Findings</h2>
+<p><button type="button" id="expand-all" class="action" hidden>Open every example</button></p>
+
+<article class="card">
+<header>
+<span class="label critical"><span aria-hidden="true">▲</span> Critical</span>
+<h3>Tax ids that are filler, not real ids</h3>
+<span class="count">1 · 2 records affected</span>
+</header>
+<code>D_PLACEHOLDER_TAX_ID</code>
+
+<details>
+<summary>Examples (1)</summary>
+<table>
+<thead><tr><th scope="col">What</th><th scope="col">Detail</th><th scope="col">Records</th></tr></thead>
+<tbody>
+<tr><td class="value">B00000000</td><td class="value">2 records in 2 golden records</td><td class="records">billing/1002, billing/1003</td></tr>
+</tbody>
+</table>
+</details>
+
+</article>
+
+<article class="card">
+<header>
+<span class="label warning"><span aria-hidden="true">◆</span> Warning</span>
+<h3>Pairs waiting for review</h3>
+<span class="count">100 · 53 records affected</span>
+</header>
+<code>D_PENDING_REVIEW</code>
+
+<details>
+<summary>Examples (1)</summary>
+<table>
+<thead><tr><th scope="col">What</th><th scope="col">Detail</th><th scope="col">Records</th></tr></thead>
+<tbody>
+<tr><td class="value">same_city</td><td class="value">100 pairs</td><td class="records"></td></tr>
+</tbody>
+</table>
+</details>
+
+</article>
+
+<article class="card">
+<header>
+<span class="label info"><span aria-hidden="true">●</span> Info</span>
+<h3>Golden records with records in more than one source</h3>
+<span class="count">15 · 30 records affected</span>
+</header>
+<code>D_CROSS_SOURCE</code>
+
+<details>
+<summary>Examples (2)</summary>
+<table>
+<thead><tr><th scope="col">What</th><th scope="col">Detail</th><th scope="col">Records</th></tr></thead>
+<tbody>
+<tr><td class="value">1 source</td><td class="value">25 golden records</td><td class="records"></td></tr>
+<tr><td class="value">2 sources</td><td class="value">15 golden records</td><td class="records"></td></tr>
+</tbody>
+</table>
+</details>
+
+</article>
+
+<article class="card">
+<header>
+<span class="label info"><span aria-hidden="true">●</span> Info</span>
+<h3>Values with a warning from normalization</h3>
+<span class="count">2 · 2 records affected</span>
+</header>
+<code>D_FORMAT_ISSUES</code>
+
+<details>
+<summary>Examples (1)</summary>
+<table>
+<thead><tr><th scope="col">What</th><th scope="col">Detail</th><th scope="col">Records</th></tr></thead>
+<tbody>
+<tr><td class="value">W_PLACEHOLDER</td><td class="value">2 · The value is a filler such as all zeros or 12345678, not a real one. It can pass the check digit, so it is never valid for matching. · tax_id B00000000; tax_id B00000000</td><td class="records">billing/1002, billing/1003</td></tr>
+</tbody>
+</table>
+</details>
+
+</article>
+
+</section>
+<div class="charts">
+<section aria-labelledby="overlap-h">
+<h2 id="overlap-h">Overlap between sources</h2>
+<svg role="img" aria-labelledby="overlap-t overlap-d" viewBox="0 0 220 148" width="100%" style="max-width:220px"><title id="overlap-t">Overlap between sources</title><desc id="overlap-d">Golden records with records in both sources; on the diagonal, the golden records with records in that source.</desc><text x="128" y="18" text-anchor="middle">billing</text><text x="184" y="18" text-anchor="middle">crm</text><text x="92" y="60" text-anchor="end">billing</text><rect x="100" y="28" width="52" height="52" fill="var(--brand)"/><text x="126" y="58" text-anchor="middle" style="fill:var(--on-brand)">30</text><rect x="156" y="28" width="52" height="52" fill="var(--band-muted)"/><text x="182" y="58" text-anchor="middle" style="fill:var(--ink)">15</text><text x="92" y="116" text-anchor="end">crm</text><rect x="100" y="84" width="52" height="52" fill="var(--band-muted)"/><text x="126" y="114" text-anchor="middle" style="fill:var(--ink)">15</text><rect x="156" y="84" width="52" height="52" fill="var(--brand)"/><text x="182" y="114" text-anchor="middle" style="fill:var(--on-brand)">25</text></svg>
+<table>
+<caption hidden>Golden records with records in both sources; on the diagonal, the golden records with records in that source.</caption>
+<thead><tr><th scope="col">Source</th><th scope="col" class="number">billing</th><th scope="col" class="number">crm</th></tr></thead>
+<tbody>
+<tr><th scope="row">billing</th><td class="number">30</td><td class="number">15</td></tr>
+<tr><th scope="row">crm</th><td class="number">15</td><td class="number">25</td></tr>
+</tbody>
+</table>
+</section>
+<section aria-labelledby="sizes-h">
+<h2 id="sizes-h">Size of the golden records</h2>
+<svg role="img" aria-labelledby="sizes-t sizes-d" viewBox="0 0 420 56" width="100%" style="max-width:420px"><title id="sizes-t">Size of the golden records</title><desc id="sizes-d">Golden records by number of source records.</desc><text x="82" y="16" text-anchor="end">1</text><rect x="90" y="4" width="270" height="16" fill="var(--grid)"/><rect x="90" y="4" width="270" height="16" fill="var(--brand)"/><text x="366" y="16">25</text><text x="82" y="40" text-anchor="end">2</text><rect x="90" y="28" width="270" height="16" fill="var(--grid)"/><rect x="90" y="28" width="162" height="16" fill="var(--brand)"/><text x="366" y="40">15</text></svg>
+<table>
+<caption hidden>Golden records by number of source records.</caption>
+<thead><tr><th scope="col" class="number">Records</th><th scope="col" class="number">Golden records</th></tr></thead>
+<tbody>
+<tr><td class="number">1</td><td class="number">25</td></tr>
+<tr><td class="number">2</td><td class="number">15</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+<section aria-labelledby="quality-h">
+<h2 id="quality-h">Quality by attribute and source</h2>
+<table class="sortable">
+<thead><tr><th scope="col">Source</th><th scope="col">Attribute</th><th scope="col" class="number">Records</th><th scope="col">Empty</th><th scope="col">Valid</th><th scope="col">In rules</th></tr></thead>
+<tbody>
+<tr><td>billing</td><td>tax_id</td><td class="number">30</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="93"><span class="bar" aria-hidden="true"><span class="valid" style="width:93%"></span></span>93 %</td><td>yes</td></tr>
+<tr><td>billing</td><td>legal_name</td><td class="number">30</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="-1">not checked</td><td></td></tr>
+<tr><td>billing</td><td>email</td><td class="number">30</td><td data-sort="17"><span class="bar" aria-hidden="true"><span class="empty" style="width:17%"></span></span>17 %</td><td data-sort="-1">not checked</td><td>yes</td></tr>
+<tr><td>billing</td><td>phone</td><td class="number">30</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="100"><span class="bar" aria-hidden="true"><span class="valid" style="width:100%"></span></span>100 %</td><td></td></tr>
+<tr><td>billing</td><td>postcode</td><td class="number">30</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="-1">not checked</td><td></td></tr>
+<tr><td>billing</td><td>city</td><td class="number">30</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="-1">not checked</td><td>yes</td></tr>
+<tr><td>crm</td><td>tax_id</td><td class="number">25</td><td data-sort="12"><span class="bar" aria-hidden="true"><span class="empty" style="width:12%"></span></span>12 %</td><td data-sort="88"><span class="bar" aria-hidden="true"><span class="valid" style="width:88%"></span></span>88 %</td><td>yes</td></tr>
+<tr><td>crm</td><td>legal_name</td><td class="number">25</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="-1">not checked</td><td></td></tr>
+<tr><td>crm</td><td>email</td><td class="number">25</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="-1">not checked</td><td>yes</td></tr>
+<tr><td>crm</td><td>phone</td><td class="number">25</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="100"><span class="bar" aria-hidden="true"><span class="valid" style="width:100%"></span></span>100 %</td><td></td></tr>
+<tr><td>crm</td><td>city</td><td class="number">25</td><td data-sort="0"><span class="bar" aria-hidden="true"><span class="empty" style="width:0%"></span></span>0 %</td><td data-sort="-1">not checked</td><td>yes</td></tr>
+</tbody>
+</table>
+</section>
+<section aria-labelledby="next-h" class="next">
+<h2 id="next-h">What to do next</h2>
+<p>Decide the pairs waiting for review:</p><code>fita review list customers</code>
+<p>See why a golden record has its records:</p><code>fita explain customers &lt;id&gt;</code>
+<p>Export the golden records:</p><code>fita export customers --format xlsx --out customers.xlsx</code>
+<p><a href="https://fita-data.github.io/fita-docs/">Documentation</a></p>
+</section>
+</main>
+<footer><generated></footer>
+<script>(function () {
+  var toggle = document.getElementById("hide-values");
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.addEventListener("click", function () {
+      var hidden = document.body.classList.toggle("hide-values");
+      toggle.setAttribute("aria-pressed", hidden ? "true" : "false");
+      toggle.textContent = hidden ? toggle.dataset.show : toggle.dataset.hide;
+    });
+  }
+  document.querySelectorAll("table.sortable").forEach(function (table) {
+    table.querySelectorAll("th").forEach(function (th, column) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = th.textContent;
+      th.textContent = "";
+      th.appendChild(button);
+      th.setAttribute("aria-sort", "none");
+      button.addEventListener("click", function () {
+        var ascending = th.getAttribute("aria-sort") !== "ascending";
+        table.querySelectorAll("th").forEach(function (other) {
+          other.setAttribute("aria-sort", "none");
+        });
+        th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+        var body = table.tBodies[0];
+        var rows = Array.prototype.slice.call(body.rows);
+        rows.sort(function (a, b) {
+          var x = a.cells[column].dataset.sort || a.cells[column].textContent;
+          var y = b.cells[column].dataset.sort || b.cells[column].textContent;
+          var nx = parseFloat(x), ny = parseFloat(y);
+          var order = !isNaN(nx) && !isNaN(ny) ? nx - ny : x.localeCompare(y);
+          return ascending ? order : -order;
+        });
+        rows.forEach(function (row) { body.appendChild(row); });
+      });
+    });
+  });
+  var expand = document.getElementById("expand-all");
+  if (expand) {
+    expand.hidden = false;
+    expand.addEventListener("click", function () {
+      document.querySelectorAll("details").forEach(function (details) {
+        details.open = true;
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>

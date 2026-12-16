@@ -18,20 +18,36 @@
 //! [`fita_core::DecisionLog`] of a project.
 
 mod actions;
+mod countries;
+mod db;
 mod decisions;
 mod entries;
 mod error;
+mod hash;
 mod load;
 mod model;
 mod packs;
 mod raw;
 mod rules;
+pub mod schema;
 
+pub use countries::Countries;
+pub use db::{has_literal_password, is_select};
 pub use decisions::{decisions_file, DecisionError, DecisionFiles, DecisionSet};
 pub use error::{Issue, LoadError};
-pub use load::load;
+pub use hash::config_hash;
+pub use load::{load, DEFAULT_MAX_BLOCK_SIZE};
 pub use model::{
-    Attribute, Connector, Domain, MatchRule, OnConflict, Project, RuleAction, RuleSet, Source,
-    DEFAULT_CSV_SEPARATOR, MANUAL_RULE,
+    Attribute, Connector, DbSelect, Domain, Mapping, MatchRule, OnConflict, Project, RuleAction,
+    RuleSet, Sheet, Source, DEFAULT_CSV_SEPARATOR, DEFAULT_FETCH_SIZE, DEFAULT_HEADER_ROW,
+    DEFAULT_STATEMENT_TIMEOUT, ENCODINGS, MANUAL_RULE, ROW_KEY,
 };
 pub use packs::{bundled_packs, check_together, listed_pack_names, pack_functions, BundledPack};
+
+/// Where the roadmap says what is planned after 0.1.
+pub const ROADMAP_URL: &str = "https://fita-data.github.io/fita-docs/roadmap/";
+
+/// The warning for a documented key that fita 0.1 accepts and ignores.
+pub(crate) fn unsupported(key: &str) -> String {
+    format!("`{key}` is not supported in fita 0.1 and is ignored; see {ROADMAP_URL}")
+}

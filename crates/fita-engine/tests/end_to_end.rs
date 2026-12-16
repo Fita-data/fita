@@ -137,8 +137,15 @@ fn runs_a_project_end_to_end() {
 
     let summary = fita_engine::run(dir.path(), "customers").unwrap();
     assert_eq!(summary.domain, "customers");
-    assert_eq!(summary.sources, 2);
+    assert_eq!(summary.source_count, 2);
     assert_eq!(summary.source_records, 7);
+    let read: Vec<(&str, u64)> = summary
+        .sources
+        .iter()
+        .map(|source| (source.name.as_str(), source.stats.rows_read))
+        .collect();
+    let total: u64 = read.iter().map(|(_, rows)| rows).sum();
+    assert_eq!(total, 7, "{read:?}");
     assert_eq!(summary.rules, 3);
     assert_eq!(summary.links, 3);
     assert_eq!(summary.master_records, 4);
@@ -237,7 +244,7 @@ C-3,Empresa Tres Ficticia,,,600000012,2026-01-03
     let summary = fita_engine::run(dir.path(), "customers").unwrap();
     assert_eq!(summary.master_records, 3);
     assert_eq!(summary.merged_master_records, 1);
-    assert_eq!(summary.warnings_by_code["foreign_country"], 1);
+    assert_eq!(summary.warnings_by_code["W_FOREIGN_COUNTRY"], 1);
     // Phone warnings do not name a country.
     assert!(summary.foreign_countries.is_empty());
 
@@ -313,8 +320,8 @@ id;name;iban;swift
     assert_eq!(summary.master_records, 3);
     assert_eq!(summary.merged_master_records, 1);
     // The German IBAN and BIC only warn; the unknown bank warns on both.
-    assert_eq!(summary.warnings_by_code["foreign_country"], 2);
-    assert_eq!(summary.warnings_by_code["unknown_bank"], 2);
+    assert_eq!(summary.warnings_by_code["W_FOREIGN_COUNTRY"], 2);
+    assert_eq!(summary.warnings_by_code["W_UNKNOWN_BANK"], 2);
     assert_eq!(summary.warnings_by_code.len(), 2);
     // The foreign values say which country they belong to.
     assert_eq!(
@@ -370,10 +377,10 @@ id;name;limit
     // The three euro amounts are one; the dollars are another amount.
     assert_eq!(summary.master_records, 4);
     assert_eq!(summary.merged_master_records, 1);
-    assert_eq!(summary.warnings_by_code["foreign_currency"], 1);
+    assert_eq!(summary.warnings_by_code["W_FOREIGN_CURRENCY"], 1);
     // `$` is not used in Spain, only the code `USD`.
-    assert_eq!(summary.warnings_by_code["unknown_currency"], 1);
-    assert_eq!(summary.warnings_by_code["invalid_decimals"], 1);
+    assert_eq!(summary.warnings_by_code["W_UNKNOWN_CURRENCY"], 1);
+    assert_eq!(summary.warnings_by_code["W_INVALID_DECIMALS"], 1);
     assert_eq!(
         summary.foreign_countries,
         BTreeMap::from([(

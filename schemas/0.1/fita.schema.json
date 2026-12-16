@@ -1,0 +1,45 @@
+{
+  "$id": "https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/fita.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The settings of a Fita project, `fita.yaml`.",
+  "properties": {
+    "case_sensitive": {
+      "default": false,
+      "description": "Whether rules compare values with their case, for every attribute\nthat does not say otherwise. Missing means no.",
+      "type": "boolean"
+    },
+    "max_block_size": {
+      "default": null,
+      "description": "Largest group of records sharing the key of a rule that is compared\npair by pair; larger groups are reported and left out. Missing means\n5000.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "name": {
+      "description": "Name of the project.",
+      "type": "string"
+    },
+    "packs": {
+      "description": "Country packs the project uses, each written `name@version`, such as\n`es@0.1`.",
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "working_store": {
+      "description": "Not used in fita 0.1: accepted with a warning."
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "Fita project settings (fita.yaml)",
+  "type": "object"
+}

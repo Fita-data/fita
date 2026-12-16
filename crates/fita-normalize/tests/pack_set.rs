@@ -38,6 +38,7 @@ fn with_normalizer(normalizer: &str) -> PackConfig {
 
 fn pack(name: &str, strip_prefix: &[&str], validator: Option<&str>) -> PackConfig {
     PackConfig {
+        parts: Default::default(),
         name: name.to_string(),
         extends: BTreeMap::from([(
             AttributeType::TaxId,

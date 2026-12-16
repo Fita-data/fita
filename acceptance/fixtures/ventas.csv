@@ -1,0 +1,4 @@
+﻿customer_id,company,vat_number,zip,city,email,total
+S0001,Ferretería Lunaverde S.L.,ESB00100016,08001,Barcelona,compras@lunaverde.example,1000.50
+S0002,Cerámicas Valtoria S.A.,ESA00100024,46001,Valencia,admin@valtoria.example,2000.50
+S0003,Muebles Castrolino S.L.,ESB00100065,03001,Alicante,ventas@castrolino.example,3000.50

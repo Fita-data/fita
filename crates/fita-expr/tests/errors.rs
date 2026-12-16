@@ -61,7 +61,10 @@ fn bad_characters_and_names() {
         "unexpected character '&'",
     );
     assert_error("equal(tax_id;)", 13, "unexpected character ';'");
-    assert_error("equal(a.b)", 7, "\"a.b\" is not a valid name");
+    assert_error("equal(a..b)", 7, "\"a..b\" is not a valid name");
+    assert_error("equal(a.)", 7, "\"a.\" is not a valid name");
+    // A dot marks a derived attribute, such as legal_name.core.
+    assert_error("equal(a.b)", 7, "attribute \"a.b\" does not exist");
     assert_error("equal(tax_id) = 1", 15, "expected \"==\" to compare");
     assert_error("equal(tax_id) ! 1", 15, "unexpected character '!'");
     assert_error("equal('tax_id)", 7, "text is missing its closing '");

@@ -22,6 +22,7 @@ fn digits_only(value: &str, _: Option<&[String]>) -> Validation {
 /// A pack that extends `tax_id`, with or without the validator.
 fn pack(validator: Option<&str>) -> PackConfig {
     PackConfig {
+        parts: Default::default(),
         name: "xx".to_string(),
         extends: BTreeMap::from([(
             AttributeType::TaxId,

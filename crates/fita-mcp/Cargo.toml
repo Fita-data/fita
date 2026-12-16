@@ -1,0 +1,31 @@
+[package]
+name = "fita-mcp"
+description = "The MCP server of Fita: golden records for AI agents, read only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-mcp"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "mcp", "golden-record"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+fita-config.workspace = true
+fita-core.workspace = true
+fita-engine.workspace = true
+fita-normalize.workspace = true
+fita-store.workspace = true
+rmcp.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", default-features = false, features = ["rt", "io-std", "macros", "time"] }
+
+[dev-dependencies]
+fita-engine.workspace = true
+tempfile.workspace = true

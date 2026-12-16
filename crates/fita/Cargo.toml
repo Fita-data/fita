@@ -1,0 +1,53 @@
+[package]
+name = "fita"
+description = "The fita command line tool"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita"
+readme = "../../README.md"
+keywords = ["mdm", "entity-resolution", "deduplication", "golden-record", "data-quality"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "fita"
+path = "src/main.rs"
+
+[dependencies]
+anstyle = "1.0.15"
+anyhow.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+csv.workspace = true
+fita-config.workspace = true
+fita-connect.workspace = true
+fita-core.workspace = true
+fita-engine.workspace = true
+fita-export.workspace = true
+fita-report.workspace = true
+fita-mcp.workspace = true
+fita-tui.workspace = true
+fita-expr.workspace = true
+fita-normalize.workspace = true
+fita-store.workspace = true
+indicatif = "0.18.6"
+jiff.workspace = true
+opener = "0.9"
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+arrow-array.workspace = true
+assert_cmd = "2.2.2"
+calamine.workspace = true
+encoding_rs = "0.8.44"
+expectrl.workspace = true
+parquet.workspace = true
+predicates = "3.1.4"
+rust_xlsxwriter.workspace = true
+tempfile.workspace = true

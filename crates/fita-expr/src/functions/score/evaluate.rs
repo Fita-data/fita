@@ -1,6 +1,6 @@
 //! Running a score condition on two records.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::Score;
 use crate::expr::fold;
@@ -11,8 +11,8 @@ use crate::CaseSensitive;
 /// Both records need a value.
 pub(super) fn evaluate(
     score: &Score,
-    left: &NormalizedRecord,
-    right: &NormalizedRecord,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
     case: &CaseSensitive,
 ) -> bool {
     let exact = case.contains(score.attribute);
@@ -23,4 +23,16 @@ pub(super) fn evaluate(
         }
         None => false,
     }
+}
+
+/// The measure of the two values, when both records have one.
+pub(super) fn measure(
+    score: &Score,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
+    case: &CaseSensitive,
+) -> Option<f64> {
+    let exact = case.contains(score.attribute);
+    let (l, r) = both(left, right, score.attribute)?;
+    Some(score.function.measure(&fold(l, exact), &fold(r, exact)))
 }

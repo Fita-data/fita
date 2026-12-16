@@ -1,6 +1,6 @@
 //! Running `contains` on two records.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::Contains;
 use crate::expr::fold;
@@ -10,8 +10,8 @@ use crate::CaseSensitive;
 /// Tells whether `contains` holds for `left` and `right`.
 pub(super) fn evaluate(
     contains: &Contains,
-    left: &NormalizedRecord,
-    right: &NormalizedRecord,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
     case: &CaseSensitive,
 ) -> bool {
     let exact = case.contains(contains.attribute);

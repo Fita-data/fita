@@ -38,13 +38,10 @@ impl Loader<'_> {
                 continue;
             }
             if raw.blocking.is_some() {
-                self.warning(&path, "blocking is not supported yet and is ignored");
+                self.unsupported(&path, "blocking");
             }
             if raw.model.is_some() {
-                self.warning(
-                    &path,
-                    "the probabilistic model is not supported yet and is ignored",
-                );
+                self.unsupported(&path, "model");
             }
             let schema = DomainSchema { domain, packs };
             let rules = self.match_rules(&path, &text, schema, raw.rules);

@@ -136,9 +136,9 @@ fn values_that_say_their_country_go_to_its_pack() {
     );
     // Only what no listed pack takes is foreign: the Canadian and French
     // phones and the francs. The dollars are not.
-    assert_eq!(summary.warnings_by_code["foreign_country"], 2);
-    assert_eq!(summary.warnings_by_code["foreign_currency"], 1);
-    assert!(!summary.warnings_by_code.contains_key("invalid_length"));
+    assert_eq!(summary.warnings_by_code["W_FOREIGN_COUNTRY"], 2);
+    assert_eq!(summary.warnings_by_code["W_FOREIGN_CURRENCY"], 1);
+    assert!(!summary.warnings_by_code.contains_key("W_INVALID_LENGTH"));
     assert_eq!(
         summary.foreign_countries,
         counts(&[("CH", &[("amount", 1)])])
@@ -317,6 +317,6 @@ fn days_that_do_not_exist_are_reported() {
         &[("spain", None, &["31/02/2024", "soon"])],
     );
     assert_eq!(stored["spain/1"], "31/02/2024");
-    assert_eq!(summary.warnings_by_code["invalid_date"], 1);
-    assert_eq!(summary.warnings_by_code["unknown_format"], 1);
+    assert_eq!(summary.warnings_by_code["W_INVALID_DATE"], 1);
+    assert_eq!(summary.warnings_by_code["W_UNKNOWN_FORMAT"], 1);
 }

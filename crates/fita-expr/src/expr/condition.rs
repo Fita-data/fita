@@ -4,7 +4,8 @@
 
 use std::fmt;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
+use serde::Serialize;
 
 use super::{CaseSensitive, Comparison, Key};
 use crate::functions::{
@@ -164,7 +165,7 @@ impl Condition {
 
     /// Tells whether the condition holds for `left` and `right`, comparing
     /// every attribute without regard to case.
-    pub fn evaluate(&self, left: &NormalizedRecord, right: &NormalizedRecord) -> bool {
+    pub fn evaluate(&self, left: &dyn RecordView, right: &dyn RecordView) -> bool {
         self.evaluate_with(left, right, &CaseSensitive::default())
     }
 
@@ -172,12 +173,74 @@ impl Condition {
     /// the attributes in `case` with their case and the rest without.
     pub fn evaluate_with(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         self.with_function(|function| function.evaluate(left, right, case))
     }
+
+    /// Evaluates the condition on `left` and `right` and tells how: the
+    /// value of each side, the number measured for a score, and whether it
+    /// holds, for `fita explain`. Comparing without regard to case, like
+    /// [`Condition::evaluate`]. Evaluation itself does not go through this,
+    /// so it costs nothing to a run.
+    pub fn explain(&self, left: &dyn RecordView, right: &dyn RecordView) -> ConditionTrace {
+        self.explain_with(left, right, &CaseSensitive::default())
+    }
+
+    /// Like [`Condition::explain`], comparing the attributes in `case` with
+    /// their case.
+    pub fn explain_with(
+        &self,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
+        case: &CaseSensitive,
+    ) -> ConditionTrace {
+        self.with_function(|function| {
+            let attribute = function.attribute();
+            let side = |record: &dyn RecordView| SideTrace {
+                value: record.value(attribute).map(str::to_string),
+                valid: record.is_valid(attribute),
+            };
+            ConditionTrace {
+                condition: self.to_string(),
+                attribute: attribute.to_string(),
+                left: side(left),
+                right: side(right),
+                measured: function.measure(left, right, case),
+                holds: function.evaluate(left, right, case),
+            }
+        })
+    }
+}
+
+/// How a condition went on a pair of records, from [`Condition::explain`].
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ConditionTrace {
+    /// The condition as a rule writes it, such as `equal(tax_id)`.
+    pub condition: String,
+    /// The attribute it reads.
+    pub attribute: String,
+    /// The value of the first record.
+    pub left: SideTrace,
+    /// The value of the second record.
+    pub right: SideTrace,
+    /// The number measured, for a score such as `similarity(name) >= 0.8`,
+    /// when both records have a value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured: Option<f64>,
+    /// Whether the condition holds.
+    pub holds: bool,
+}
+
+/// The value one record gave a condition.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SideTrace {
+    /// The normalized value, if the record has one.
+    pub value: Option<String>,
+    /// Whether a validator checked the value and found no problem.
+    pub valid: bool,
 }
 
 impl fmt::Display for Condition {

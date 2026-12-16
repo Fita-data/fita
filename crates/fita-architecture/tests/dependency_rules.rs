@@ -32,7 +32,11 @@ const IO_CRATES: &[&str] = &[
 ];
 
 /// Crates that sit on top and nothing else may depend on.
-const TOP: &[&str] = &["fita-cli", "fita-api", "fita-mcp"];
+const TOP: &[&str] = &["fita", "fita-api", "fita-mcp"];
+
+/// Screens over the engine: they may use it, and only the top layer uses
+/// them.
+const UI: &[&str] = &["fita-tui"];
 
 /// Workspace crate name -> its normal dependencies (workspace and external).
 fn graph() -> BTreeMap<String, BTreeSet<String>> {
@@ -119,12 +123,33 @@ fn store_only_uses_core() {
 }
 
 #[test]
+fn export_only_uses_core_and_config() {
+    let g = graph();
+    let deps: Vec<_> = workspace_deps(&g, "fita-export")
+        .filter(|d| *d != "fita-core" && *d != "fita-config")
+        .collect();
+    assert!(deps.is_empty(), "fita-export depends on {deps:?}");
+}
+
+#[test]
+fn report_only_uses_core() {
+    let g = graph();
+    let deps: Vec<_> = workspace_deps(&g, "fita-report")
+        .filter(|d| *d != "fita-core")
+        .collect();
+    assert!(deps.is_empty(), "fita-report depends on {deps:?}");
+}
+
+/// Only the binary may use the servers of the top layer, to run them
+/// (`fita mcp`); the servers never use each other or the binary.
+#[test]
 fn nothing_depends_on_the_top_layer() {
     let g = graph();
     let mut problems = Vec::new();
     for (name, deps) in &g {
         for dep in deps {
-            if TOP.contains(&dep.as_str()) {
+            let runs_a_server = name == "fita" && dep != "fita";
+            if TOP.contains(&dep.as_str()) && !runs_a_server {
                 problems.push(format!("{name} -> {dep}"));
             }
         }
@@ -136,11 +161,45 @@ fn nothing_depends_on_the_top_layer() {
 }
 
 #[test]
+fn only_the_top_layer_uses_the_screens() {
+    let g = graph();
+    let mut problems = Vec::new();
+    for (name, deps) in &g {
+        for screen in UI {
+            if deps.contains(*screen) && !TOP.contains(&name.as_str()) {
+                problems.push(format!("{name} -> {screen}"));
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "only fita, fita-api and fita-mcp may use a screen: {problems:?}"
+    );
+}
+
+#[test]
+fn the_screens_do_not_reach_the_store_or_the_connectors() {
+    let g = graph();
+    let mut problems = Vec::new();
+    for screen in UI {
+        for dep in workspace_deps(&g, screen) {
+            if !["fita-core", "fita-config", "fita-expr", "fita-engine"].contains(&dep.as_str()) {
+                problems.push(format!("{screen} -> {dep}"));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:?}");
+}
+
+#[test]
 fn only_the_top_layer_uses_the_engine() {
     let g = graph();
     let mut problems = Vec::new();
     for (name, deps) in &g {
-        if deps.contains("fita-engine") && !TOP.contains(&name.as_str()) {
+        if deps.contains("fita-engine")
+            && !TOP.contains(&name.as_str())
+            && !UI.contains(&name.as_str())
+        {
             problems.push(name.clone());
         }
     }
@@ -160,6 +219,9 @@ fn every_crate_is_known() {
             "fita-core",
             "fita-store",
             "fita-connect",
+            "fita-export",
+            "fita-report",
+            "fita-tui",
             "fita-engine",
             "fita-architecture",
         ])

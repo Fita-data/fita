@@ -1,0 +1,25 @@
+# fita review list
+
+List the pairs waiting for review, with the values of both records
+
+```text
+fita review list [OPTIONS] <DOMAIN>
+```
+
+## Arguments
+
+| | |
+|---|---|
+| `<DOMAIN>` | Domain whose queue to list, such as customers. |
+
+The [global options](index.md#global-options) work with every command.
+
+## Examples
+
+```sh
+fita review list customers --project my-project
+fita review list customers --project my-project --output json
+```
+
+The list is the review queue of the last fita run, without the pairs decided since.
+

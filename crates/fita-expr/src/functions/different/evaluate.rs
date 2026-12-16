@@ -1,6 +1,6 @@
 //! Running `different` on two records.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::Different;
 use crate::expr::same_text;
@@ -10,8 +10,8 @@ use crate::CaseSensitive;
 /// Tells whether `different` holds for `left` and `right`.
 pub(super) fn evaluate(
     different: &Different,
-    left: &NormalizedRecord,
-    right: &NormalizedRecord,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
     case: &CaseSensitive,
 ) -> bool {
     let exact = case.contains(different.attribute);

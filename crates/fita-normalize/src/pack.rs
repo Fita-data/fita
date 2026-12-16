@@ -7,10 +7,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::sync::Arc;
 
 use crate::functions::{Claim, DeclaredValidator, Normalizer};
-use crate::Normalized;
-use crate::{normalize_value, AttributeType, Functions, PackError, Validation};
+use crate::{
+    normalize_value, Addresses, AttributeType, CompanyNames, Functions, PackError, Validation,
+};
+use crate::{Normalized, PersonNames};
 
 /// What a pack asks for one attribute type.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -33,6 +36,20 @@ pub struct PackConfig {
     pub name: String,
     /// Extension per attribute type.
     pub extends: BTreeMap<AttributeType, Extension>,
+    /// What the pack knows to derive the parts of values.
+    pub parts: PackParts,
+}
+
+/// What a pack knows to derive the parts of values of its country, such as
+/// the legal forms of company names. See [`AttributeType::derived_parts`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PackParts {
+    /// Legal forms, stopwords and abbreviations of company names.
+    pub company_names: Option<CompanyNames>,
+    /// Street types, postcodes and provinces of addresses.
+    pub addresses: Option<Addresses>,
+    /// Compound given names and particles of person names.
+    pub person_names: Option<PersonNames>,
 }
 
 /// Packs ready to run.
@@ -43,6 +60,10 @@ pub struct PackConfig {
 pub struct PackSet {
     /// The steps of every pack that extends a type, home pack first.
     steps: BTreeMap<AttributeType, Vec<Step>>,
+    /// The part data of every pack, in pack order, home pack first.
+    parts: Vec<(String, Arc<PackParts>)>,
+    /// Domains of free email providers, for `email.is_free`.
+    free_email_domains: Arc<BTreeSet<String>>,
 }
 
 #[derive(Clone)]
@@ -60,22 +81,30 @@ impl PackSet {
     pub fn new(packs: &[PackConfig], functions: &Functions) -> Result<Self, PackError> {
         let mut names = BTreeSet::new();
         let mut steps: BTreeMap<AttributeType, Vec<Step>> = BTreeMap::new();
+        let mut parts = Vec::new();
         for pack in packs {
             if !names.insert(pack.name.as_str()) {
                 return Err(PackError::DuplicatePack(pack.name.clone()));
             }
+            parts.push((pack.name.clone(), Arc::new(pack.parts.clone())));
             for (&attribute_type, extension) in &pack.extends {
                 let step = Step::new(&pack.name, attribute_type, extension, functions)?;
                 steps.entry(attribute_type).or_default().push(step);
             }
         }
-        Ok(Self { steps })
+        Ok(Self {
+            steps,
+            parts,
+            free_email_domains: Arc::new(functions.free_email_domains().clone()),
+        })
     }
 
     /// A set without packs: values are only normalized, never validated.
     pub fn empty() -> Self {
         Self {
             steps: BTreeMap::new(),
+            parts: Vec::new(),
+            free_email_domains: Arc::default(),
         }
     }
 
@@ -92,7 +121,17 @@ impl PackSet {
                 found = true;
             }
         }
-        found.then_some(Self { steps })
+        let mut parts = self.parts.clone();
+        if let Some(index) = parts.iter().position(|(name, _)| name == pack) {
+            let data = parts.remove(index);
+            parts.insert(0, data);
+            found = true;
+        }
+        found.then_some(Self {
+            steps,
+            parts,
+            free_email_domains: Arc::clone(&self.free_email_domains),
+        })
     }
 
     /// The packs that extend a type but can only run as its home pack, as
@@ -147,6 +186,18 @@ impl PackSet {
             }
             None => home.check(value, kinds),
         }
+    }
+
+    /// Domains of free email providers.
+    pub(crate) fn free_email_domains(&self) -> &BTreeSet<String> {
+        &self.free_email_domains
+    }
+
+    /// The data of the home pack for `field`, if it has any. The data of
+    /// another pack never applies, so a Spanish legal form is not one in a
+    /// record of the United States.
+    pub(crate) fn part_data<T>(&self, field: impl Fn(&PackParts) -> Option<&T>) -> Option<&T> {
+        self.parts.first().and_then(|(_, parts)| field(parts))
     }
 
     /// Tells whether some pack has a validator for `attribute_type`, so its

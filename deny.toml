@@ -18,16 +18,8 @@ multiple-versions = "warn"
 
 [advisories]
 yanked = "deny"
-ignore = [
-  # chrono is marked unmaintained and there is no safe upgrade. Fita only
-  # uses it for dates in config and records. Moving to jiff or time is on
-  # the roadmap; until then this advisory is accepted on purpose.
-  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; migration to jiff or time planned" },
-]
+ignore = []
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-# fita-pack is a path dependency on ../fita-packs today (see DEVELOPMENT.md).
-# Once it becomes a git dependency, this is the only source it may come from.
-allow-git = ["https://github.com/Fita-data/fita-packs"]

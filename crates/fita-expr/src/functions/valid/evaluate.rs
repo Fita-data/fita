@@ -1,6 +1,6 @@
 //! Running `valid` on two records.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::Valid;
 use crate::functions::both;
@@ -9,8 +9,8 @@ use crate::CaseSensitive;
 /// Tells whether `valid` holds for `left` and `right`.
 pub(super) fn evaluate(
     valid: &Valid,
-    left: &NormalizedRecord,
-    right: &NormalizedRecord,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
     _case: &CaseSensitive,
 ) -> bool {
     let attribute = valid.attribute;

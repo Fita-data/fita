@@ -1,0 +1,960 @@
+#compdef fita
+
+autoload -U is-at-least
+
+_fita() {
+    typeset -A opt_args
+    typeset -a _arguments_options
+    local ret=1
+
+    if is-at-least 5.2; then
+        _arguments_options=(-s -S -C)
+    else
+        _arguments_options=(-s -C)
+    fi
+
+    local context curcontext="$curcontext" state line
+    _arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+'-V[Print version]' \
+'--version[Print version]' \
+":: :_fita_commands" \
+"*::: :->fita" \
+&& ret=0
+    case $state in
+    (fita)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-command-$line[1]:"
+        case $line[1] in
+            (init)
+_arguments "${_arguments_options[@]}" : \
+'*--pack=[Country pack to copy into the project and list in fita.yaml, such as \`es\`. Repeat it for several. Without it, the only bundled pack is used]:NAME:_default' \
+'(--demo)*--from=[A file (.csv, .tsv, .txt, .xlsx, .xlsm, .xls, .ods) or a postgres\:// URL with ?table=schema.table or ?query=… to make a source of, with a suggested mapping. Repeat it for several]:FILE|URL:_default' \
+'(--demo)--domain=[Domain to create, such as customers or suppliers]:NAME:_default' \
+'(--demo)--name=[Name of the project. The folder name when left out]:PROJECT_NAME:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--demo[Fill the project with the demo\: a customers domain and two CSV sources with synthetic data]' \
+'--yes[Use the suggested mapping without asking]' \
+'--no-copy[Read the files of --from where they are instead of copying them into data/]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':dir -- Folder to create. It must not exist or be empty:_files' \
+&& ret=0
+;;
+(validate)
+_arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--offline[Do not open the sources or connect to databases; a variable not set is then a warning]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(run)
+_arguments "${_arguments_options[@]}" : \
+'--threads=[Threads to use. By default one per core. The result is the same with any number]:N:_default' \
+'*--fail-on=[Exit with status 3 when the run finishes with pairs waiting for review, warnings, or conflicts between rules. Repeat it for several. For CI]:WHAT:((review\:"Pairs waiting for a person in the review queue"
+warnings\:"Warnings\: about the project, the sources or their values"
+conflicts\:"Pairs a merge rule matched and a never_merge rule kept apart"))' \
+'*--source=[Read only this source of the domain, to try something out. Repeat it for several. The result is saved as usual and says what it left out]:NAME:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--reset-ids[Forget the golden record ids of earlier runs and number them again from 1. Ids kept in other systems stop matching. Asks first in a terminal]' \
+'--yes[Do not ask before --reset-ids. Needed for it outside a terminal]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain to run, such as customers:_default' \
+&& ret=0
+;;
+(review)
+_arguments "${_arguments_options[@]}" : \
+'--order=[Order of the pairs]:ORDER:((confidence\:"Highest confidence first, then by rule"
+rule\:"By rule, then highest confidence"
+source\:"By the sources of the two records"))' \
+'--mask-personal=[Mask personal values; --mask-personal=false shows them from the start. m switches on screen]:BOOL:(true false)' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--rerun[Run the domain when the session ends, to apply the decisions]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain to review on screen, such as customers:_default' \
+":: :_fita__subcmd__review_commands" \
+"*::: :->review" \
+&& ret=0
+
+    case $state in
+    (review)
+        words=($line[2] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-review-command-$line[2]:"
+        case $line[2] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain whose queue to list, such as customers:_default' \
+&& ret=0
+;;
+(accept)
+_arguments "${_arguments_options[@]}" : \
+'--left=[One record of the pair, written source/id, such as billing/7]:SOURCE/ID:_default' \
+'--right=[The other record of the pair, such as crm/C-12]:SOURCE/ID:_default' \
+'--note=[Why, kept with the decision in the decisions file of the domain]:NOTE:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain of the pair, such as customers:_default' \
+'::id -- Id of the pair, as fita review list shows it, such as 8f13805256f7:_default' \
+&& ret=0
+;;
+(reject)
+_arguments "${_arguments_options[@]}" : \
+'--left=[One record of the pair, written source/id, such as billing/7]:SOURCE/ID:_default' \
+'--right=[The other record of the pair, such as crm/C-12]:SOURCE/ID:_default' \
+'--note=[Why, kept with the decision in the decisions file of the domain]:NOTE:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain of the pair, such as customers:_default' \
+'::id -- Id of the pair, as fita review list shows it, such as 8f13805256f7:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_fita__subcmd__review__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-review-help-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(accept)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(reject)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(export)
+_arguments "${_arguments_options[@]}" : \
+'--format=[Data format]:FORMAT:((csv\:"One row per golden record, one column per attribute"
+json\:"Every golden record with members, links and provenance of each value"
+jsonl\:"Like json, one golden record per line"
+parquet\:"One row per golden record and one column per attribute, in Parquet"
+xlsx\:"An Excel workbook with golden records, members, review and about sheets"
+dbt\:"The tables the fita-dbt package reads, in a folder"))' \
+'--out=[File to write; a folder for dbt. Without it csv, json and jsonl go to stdout]:OUT:_files' \
+'*--include=[Also write these. Repeat it for more. csv, json and jsonl always have members and links, and json and jsonl provenance; parquet and xlsx write each one as another file or sheet]:INCLUDE:((derived\:"Derived attributes such as legal_name.core, after the declared ones, in csv, json and jsonl. parquet, xlsx and dbt always have them"
+members\:"The source records of each golden record"
+links\:"The links that joined them, with their rule"
+provenance\:"Where each value comes from and the strategy that chose it"))' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--mask-personal[Mask the values of personal attributes, such as a***@e***.example, to share the file]' \
+'--csv[With --format dbt, also write each table as CSV, to load it into a database]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain to export, such as customers:_default' \
+&& ret=0
+;;
+(explain)
+_arguments "${_arguments_options[@]}" : \
+'--left=[One record of a pair, as source/id]:SOURCE/ID:_default' \
+'--right=[The other record of the pair, as source/id]:SOURCE/ID:_default' \
+'--record=[One record, as source/id]:SOURCE/ID:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--mask-personal[Mask the values of personal attributes, to share the explanation]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain, such as customers:_default' \
+'::master_id -- Golden record id, such as cus_00012:_default' \
+&& ret=0
+;;
+(diagnose)
+_arguments "${_arguments_options[@]}" : \
+'--out=[HTML file to write. By default .fita/<domain>/report.html]:FILE.html:_files' \
+'--json=[Also write the diagnosis as JSON to this file]:FILE.json:_files' \
+'--fail-on=[Exit with status 3 when there is a finding of this severity or a worse one. For data checks in CI]:SEVERITY:((critical\:"Critical findings"
+warning\:"Critical findings and warnings"))' \
+'--lang=[Language of the report. By default Spanish when LANG starts with es, else English]:LANG:((en\:"English"
+es\:"Spanish"))' \
+'--top=[Examples kept per finding]:N:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--open[Open the report in the browser]' \
+'--mask-personal[Mask personal values everywhere in the report, to share it]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':domain -- Domain, such as customers:_default' \
+&& ret=0
+;;
+(mcp)
+_arguments "${_arguments_options[@]}" : \
+'*--domain=[Serve only this domain; repeat it for more. All by default]:DOMAIN:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--allow-personal[Send values of personal attributes as they are, not masked]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(sources)
+_arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+":: :_fita__subcmd__sources_commands" \
+"*::: :->sources" \
+&& ret=0
+
+    case $state in
+    (sources)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-sources-command-$line[1]:"
+        case $line[1] in
+            (grant)
+_arguments "${_arguments_options[@]}" : \
+'--engine=[Database engine]:ENGINE:((postgres\:"PostgreSQL"))' \
+'--role=[Name of the role to create, such as fita_reader]:NAME:_default' \
+'--database=[Database the role connects to. Without it, the one the SQL runs in]:NAME:_default' \
+'*--schema=[Schema whose tables the role reads, public by default. Repeat it for several]:NAME:_default' \
+'*--table=[Table the role reads, as table or schema.table. Repeat it for several. Without it, every table of the schemas]:NAME:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+'--name=[Name of the source. The file name or table in snake_case when left out]:NAME:_default' \
+'--domain=[Domain of the source. The only domain when left out; a new name creates the domain]:DOMAIN:_default' \
+'--key=[Column with the id of each record, instead of the suggested one]:COLUMN:_default' \
+'--sheet=[Sheet of a workbook to read. The first sheet with data when left out]:NAME:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--no-copy[Read the file where it is instead of copying it into data/]' \
+'--yes[Use the suggested mapping without asking]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':from -- A file (.csv, .tsv, .txt, .xlsx, .xlsm, .xls, .ods) or a postgres\:// URL with ?table=schema.table or ?query=…:_default' \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(test)
+_arguments "${_arguments_options[@]}" : \
+'--rows=[Rows to read]:N:_default' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'--show-personal[Show personal values as they are, not masked]' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':name -- Name of the source:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_fita__subcmd__sources__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-sources-help-command-$line[1]:"
+        case $line[1] in
+            (grant)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(test)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(schema)
+_arguments "${_arguments_options[@]}" : \
+'--out=[Folder to write the schemas to, one file per kind of project file]:DIR:_files' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':shell -- Shell to write the completions for:(bash elvish fish powershell zsh)' \
+&& ret=0
+;;
+(version)
+_arguments "${_arguments_options[@]}" : \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(docs-cli)
+_arguments "${_arguments_options[@]}" : \
+'--out=[Folder to write the Markdown files to]:OUT:_files' \
+'--project=[Project folder. Without it, the current folder if it has a fita.yaml]:DIR:_files' \
+'--output=[Format of the messages printed by the command]:OUTPUT:((text\:"Plain text for people"
+json\:"One JSON document for scripts"))' \
+'--color=[When to use color. NO_COLOR and CLICOLOR_FORCE are respected in auto]:WHEN:((auto\:"When the output is a terminal"
+always\:"Always"
+never\:"Never"))' \
+'-q[No progress or informative messages on stderr. Errors still show]' \
+'--quiet[No progress or informative messages on stderr. Errors still show]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_fita__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-help-command-$line[1]:"
+        case $line[1] in
+            (init)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(validate)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(run)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(review)
+_arguments "${_arguments_options[@]}" : \
+":: :_fita__subcmd__help__subcmd__review_commands" \
+"*::: :->review" \
+&& ret=0
+
+    case $state in
+    (review)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-help-review-command-$line[1]:"
+        case $line[1] in
+            (list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(accept)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(reject)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(export)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(explain)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(diagnose)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(mcp)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(sources)
+_arguments "${_arguments_options[@]}" : \
+":: :_fita__subcmd__help__subcmd__sources_commands" \
+"*::: :->sources" \
+&& ret=0
+
+    case $state in
+    (sources)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:fita-help-sources-command-$line[1]:"
+        case $line[1] in
+            (grant)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(add)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(test)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(schema)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(version)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(docs-cli)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+}
+
+(( $+functions[_fita_commands] )) ||
+_fita_commands() {
+    local commands; commands=(
+'init:Create a new project folder' \
+'validate:Check that a project is valid without running it' \
+'run:Read, normalize, match and build golden records for one domain' \
+'review:Review the pairs the rules left for a person, one at a time, or list, accept and reject them' \
+'export:Write the golden records of a domain as CSV, JSON, Parquet, Excel or tables for dbt' \
+'explain:Explain a golden record, a pair of records or one record, from the last run' \
+'diagnose:Write a data quality report of the last run\: duplicates, shared bank accounts, filler tax ids, empty fields and more' \
+'mcp:Serve the golden records of the project to AI agents over MCP (stdio, read only)' \
+'sources:Work with the sources of a project' \
+'schema:Write the JSON Schema of every kind of project file' \
+'completions:Print the shell completion script of fita' \
+'version:Print the version of fita, its build and its bundled packs' \
+'docs-cli:Write the reference of every command as Markdown, one file each' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'fita commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__completions_commands] )) ||
+_fita__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita completions commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__diagnose_commands] )) ||
+_fita__subcmd__diagnose_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita diagnose commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__docs-cli_commands] )) ||
+_fita__subcmd__docs-cli_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita docs-cli commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__explain_commands] )) ||
+_fita__subcmd__explain_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita explain commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__export_commands] )) ||
+_fita__subcmd__export_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita export commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help_commands] )) ||
+_fita__subcmd__help_commands() {
+    local commands; commands=(
+'init:Create a new project folder' \
+'validate:Check that a project is valid without running it' \
+'run:Read, normalize, match and build golden records for one domain' \
+'review:Review the pairs the rules left for a person, one at a time, or list, accept and reject them' \
+'export:Write the golden records of a domain as CSV, JSON, Parquet, Excel or tables for dbt' \
+'explain:Explain a golden record, a pair of records or one record, from the last run' \
+'diagnose:Write a data quality report of the last run\: duplicates, shared bank accounts, filler tax ids, empty fields and more' \
+'mcp:Serve the golden records of the project to AI agents over MCP (stdio, read only)' \
+'sources:Work with the sources of a project' \
+'schema:Write the JSON Schema of every kind of project file' \
+'completions:Print the shell completion script of fita' \
+'version:Print the version of fita, its build and its bundled packs' \
+'docs-cli:Write the reference of every command as Markdown, one file each' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'fita help commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__completions_commands] )) ||
+_fita__subcmd__help__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help completions commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__diagnose_commands] )) ||
+_fita__subcmd__help__subcmd__diagnose_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help diagnose commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__docs-cli_commands] )) ||
+_fita__subcmd__help__subcmd__docs-cli_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help docs-cli commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__explain_commands] )) ||
+_fita__subcmd__help__subcmd__explain_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help explain commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__export_commands] )) ||
+_fita__subcmd__help__subcmd__export_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help export commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__help_commands] )) ||
+_fita__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help help commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__init_commands] )) ||
+_fita__subcmd__help__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help init commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__mcp_commands] )) ||
+_fita__subcmd__help__subcmd__mcp_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help mcp commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__review_commands] )) ||
+_fita__subcmd__help__subcmd__review_commands() {
+    local commands; commands=(
+'list:List the pairs waiting for review, with the values of both records' \
+'accept:Accept a pair\: its two records go in the same golden record on the next run, whatever the rules say' \
+'reject:Reject a pair\: its two records never go in the same golden record, not even through other records, whatever the rules say' \
+    )
+    _describe -t commands 'fita help review commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__review__subcmd__accept_commands] )) ||
+_fita__subcmd__help__subcmd__review__subcmd__accept_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help review accept commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__review__subcmd__list_commands] )) ||
+_fita__subcmd__help__subcmd__review__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help review list commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__review__subcmd__reject_commands] )) ||
+_fita__subcmd__help__subcmd__review__subcmd__reject_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help review reject commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__run_commands] )) ||
+_fita__subcmd__help__subcmd__run_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help run commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__schema_commands] )) ||
+_fita__subcmd__help__subcmd__schema_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help schema commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__sources_commands] )) ||
+_fita__subcmd__help__subcmd__sources_commands() {
+    local commands; commands=(
+'grant:Print the SQL that creates a read-only database role for fita. fita does not run it' \
+'add:Add a source from a file or a PostgreSQL URL, with a suggested mapping' \
+'list:List the sources of the project, with what their last run read' \
+'test:Read the first rows of a source and show what normalization makes of them, without writing anything' \
+    )
+    _describe -t commands 'fita help sources commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__sources__subcmd__add_commands] )) ||
+_fita__subcmd__help__subcmd__sources__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help sources add commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__sources__subcmd__grant_commands] )) ||
+_fita__subcmd__help__subcmd__sources__subcmd__grant_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help sources grant commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__sources__subcmd__list_commands] )) ||
+_fita__subcmd__help__subcmd__sources__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help sources list commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__sources__subcmd__test_commands] )) ||
+_fita__subcmd__help__subcmd__sources__subcmd__test_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help sources test commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__validate_commands] )) ||
+_fita__subcmd__help__subcmd__validate_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help validate commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__help__subcmd__version_commands] )) ||
+_fita__subcmd__help__subcmd__version_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita help version commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__init_commands] )) ||
+_fita__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita init commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__mcp_commands] )) ||
+_fita__subcmd__mcp_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita mcp commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review_commands] )) ||
+_fita__subcmd__review_commands() {
+    local commands; commands=(
+'list:List the pairs waiting for review, with the values of both records' \
+'accept:Accept a pair\: its two records go in the same golden record on the next run, whatever the rules say' \
+'reject:Reject a pair\: its two records never go in the same golden record, not even through other records, whatever the rules say' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'fita review commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__accept_commands] )) ||
+_fita__subcmd__review__subcmd__accept_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review accept commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__help_commands] )) ||
+_fita__subcmd__review__subcmd__help_commands() {
+    local commands; commands=(
+'list:List the pairs waiting for review, with the values of both records' \
+'accept:Accept a pair\: its two records go in the same golden record on the next run, whatever the rules say' \
+'reject:Reject a pair\: its two records never go in the same golden record, not even through other records, whatever the rules say' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'fita review help commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__help__subcmd__accept_commands] )) ||
+_fita__subcmd__review__subcmd__help__subcmd__accept_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review help accept commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__help__subcmd__help_commands] )) ||
+_fita__subcmd__review__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review help help commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__help__subcmd__list_commands] )) ||
+_fita__subcmd__review__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review help list commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__help__subcmd__reject_commands] )) ||
+_fita__subcmd__review__subcmd__help__subcmd__reject_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review help reject commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__list_commands] )) ||
+_fita__subcmd__review__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review list commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__review__subcmd__reject_commands] )) ||
+_fita__subcmd__review__subcmd__reject_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita review reject commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__run_commands] )) ||
+_fita__subcmd__run_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita run commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__schema_commands] )) ||
+_fita__subcmd__schema_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita schema commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources_commands] )) ||
+_fita__subcmd__sources_commands() {
+    local commands; commands=(
+'grant:Print the SQL that creates a read-only database role for fita. fita does not run it' \
+'add:Add a source from a file or a PostgreSQL URL, with a suggested mapping' \
+'list:List the sources of the project, with what their last run read' \
+'test:Read the first rows of a source and show what normalization makes of them, without writing anything' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'fita sources commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__add_commands] )) ||
+_fita__subcmd__sources__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources add commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__grant_commands] )) ||
+_fita__subcmd__sources__subcmd__grant_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources grant commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__help_commands] )) ||
+_fita__subcmd__sources__subcmd__help_commands() {
+    local commands; commands=(
+'grant:Print the SQL that creates a read-only database role for fita. fita does not run it' \
+'add:Add a source from a file or a PostgreSQL URL, with a suggested mapping' \
+'list:List the sources of the project, with what their last run read' \
+'test:Read the first rows of a source and show what normalization makes of them, without writing anything' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'fita sources help commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__help__subcmd__add_commands] )) ||
+_fita__subcmd__sources__subcmd__help__subcmd__add_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources help add commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__help__subcmd__grant_commands] )) ||
+_fita__subcmd__sources__subcmd__help__subcmd__grant_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources help grant commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__help__subcmd__help_commands] )) ||
+_fita__subcmd__sources__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources help help commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__help__subcmd__list_commands] )) ||
+_fita__subcmd__sources__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources help list commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__help__subcmd__test_commands] )) ||
+_fita__subcmd__sources__subcmd__help__subcmd__test_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources help test commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__list_commands] )) ||
+_fita__subcmd__sources__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources list commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__sources__subcmd__test_commands] )) ||
+_fita__subcmd__sources__subcmd__test_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita sources test commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__validate_commands] )) ||
+_fita__subcmd__validate_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita validate commands' commands "$@"
+}
+(( $+functions[_fita__subcmd__version_commands] )) ||
+_fita__subcmd__version_commands() {
+    local commands; commands=()
+    _describe -t commands 'fita version commands' commands "$@"
+}
+
+if [ "$funcstack[1]" = "_fita" ]; then
+    _fita "$@"
+else
+    compdef _fita fita
+fi

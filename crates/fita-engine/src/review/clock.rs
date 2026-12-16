@@ -1,13 +1,11 @@
 //! Where the time of a decision comes from, so tests can fix it.
 
-use std::time::SystemTime;
-
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 /// Tells the time.
 pub trait Clock {
     /// The current time.
-    fn now(&self) -> DateTime<Utc>;
+    fn now(&self) -> Timestamp;
 }
 
 /// The clock of the system.
@@ -15,7 +13,7 @@ pub trait Clock {
 pub struct SystemClock;
 
 impl Clock for SystemClock {
-    fn now(&self) -> DateTime<Utc> {
-        DateTime::from(SystemTime::now())
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }

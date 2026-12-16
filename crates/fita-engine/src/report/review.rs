@@ -2,19 +2,19 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use fita_core::{Decision, NormalizedRecord, RecordKey, ReviewItem};
+use fita_core::{Decision, RecordKey, RecordView, ReviewItem};
 use fita_match::Matching;
 
 use crate::{DecisionSummary, ReviewSummary};
 
 /// What `decisions` did in a run that read `records` and matched them into
 /// `matching`. A decision about a record the run did not read is stale.
-pub(crate) fn decision_summary(
+pub(crate) fn decision_summary<R: RecordView>(
     decisions: &[Decision],
-    records: &[NormalizedRecord],
+    records: &[R],
     matching: &Matching,
 ) -> DecisionSummary {
-    let read: HashSet<&RecordKey> = records.iter().map(|record| &record.key).collect();
+    let read: HashSet<&RecordKey> = records.iter().map(|record| record.key()).collect();
     let stale = decisions
         .iter()
         .filter(|decision| {

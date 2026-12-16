@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::RecordPair;
@@ -37,7 +37,9 @@ pub struct Decision {
     pub rule: Option<String>,
     /// When it was decided, if known. Decisions written by hand may leave it
     /// out.
-    pub decided_at: Option<DateTime<Utc>>,
+    pub decided_at: Option<Timestamp>,
     /// Why, in the words of the person who decided.
     pub note: Option<String>,
+    /// Who decided, such as the name in `git config user.name`, if known.
+    pub decided_by: Option<String>,
 }

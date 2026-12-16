@@ -1,6 +1,6 @@
 //! Running `suffix` on two records.
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::Suffix;
 use crate::{CaseSensitive, Key};
@@ -8,8 +8,8 @@ use crate::{CaseSensitive, Key};
 /// Tells whether `suffix` holds for `left` and `right`.
 pub(super) fn evaluate(
     suffix: &Suffix,
-    left: &NormalizedRecord,
-    right: &NormalizedRecord,
+    left: &dyn RecordView,
+    right: &dyn RecordView,
     case: &CaseSensitive,
 ) -> bool {
     Key::Suffix(suffix.attribute, suffix.length).matches(left, right, case)

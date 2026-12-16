@@ -6,32 +6,63 @@ members = ["crates/*"]
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
+rust-version = "1.89"
 repository = "https://github.com/Fita-data/fita"
-publish = false
+homepage = "https://fita-data.github.io/fita-docs/"
+authors = ["Fita contributors"]
 
 [workspace.dependencies]
-fita-core = { path = "crates/fita-core" }
-fita-config = { path = "crates/fita-config" }
-fita-expr = { path = "crates/fita-expr" }
-fita-connect = { path = "crates/fita-connect" }
-fita-normalize = { path = "crates/fita-normalize" }
-fita-match = { path = "crates/fita-match" }
-fita-survive = { path = "crates/fita-survive" }
-fita-store = { path = "crates/fita-store" }
-fita-engine = { path = "crates/fita-engine" }
-fita-cli = { path = "crates/fita-cli" }
+fita-core = { path = "crates/fita-core", version = "0.1.0" }
+fita-config = { path = "crates/fita-config", version = "0.1.0" }
+fita-expr = { path = "crates/fita-expr", version = "0.1.0" }
+fita-connect = { path = "crates/fita-connect", version = "0.1.0" }
+fita-normalize = { path = "crates/fita-normalize", version = "0.1.0" }
+fita-match = { path = "crates/fita-match", version = "0.1.0" }
+fita-survive = { path = "crates/fita-survive", version = "0.1.0" }
+fita-store = { path = "crates/fita-store", version = "0.1.0" }
+fita-engine = { path = "crates/fita-engine", version = "0.1.0" }
+fita-export = { path = "crates/fita-export", version = "0.1.0" }
+fita-report = { path = "crates/fita-report", version = "0.1.0" }
+fita-tui = { path = "crates/fita-tui", version = "0.1.0" }
+fita-mcp = { path = "crates/fita-mcp", version = "0.1.0" }
 
-# From the fita-packs repository, checked out next to this one.
-fita-pack = { path = "../fita-packs/crates/fita-pack" }
+fita-pack = "0.1"
 
 anyhow = "1"
-chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
-clap = { version = "4", features = ["derive"] }
+askama = "0.16"
+arrow-array = { version = "60", default-features = false }
+arrow-schema = { version = "60", default-features = false }
+calamine = { version = "0.40", default-features = false }
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd"] }
+rust_xlsxwriter = { version = "0.106", default-features = false }
+criterion = { version = "0.8", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }
+jiff = { version = "0.2", default-features = false, features = ["std", "serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4.6"
+crossterm = "0.29"
 csv = "1"
+expectrl = "0.8"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
+rayon = "1"
+rmcp = { version = "3.15", default-features = false, features = ["base64", "macros", "schemars", "server", "transport-io"] }
+schemars = "1"
 semver = "1"
+sha2 = "0.11"
+strum = { version = "0.28", features = ["derive"] }
+zstd = { version = "0.13", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde-saphyr = { version = "2.1", default-features = false, features = ["deserialize"] }
 tempfile = "3"
 thiserror = "2"
 unicode-normalization = "0.1"
+
+# Release archives (cargo-dist). Unwinding stays on so `fita review` puts the
+# terminal back and errors are printed cleanly after a panic.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"

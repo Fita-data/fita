@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use chrono::{DateTime, TimeZone, Utc};
 use fita_core::{NormalizedRecord, RecordKey, Strategy};
-use fita_survive::{choose, survive};
+use fita_survive::{choose, survive, survive_with_parents};
+use jiff::Timestamp;
 
 fn record(
     source: &str,
@@ -24,8 +24,8 @@ fn record(
     }
 }
 
-fn day(n: u32) -> DateTime<Utc> {
-    Utc.with_ymd_and_hms(2026, 1, n, 0, 0, 0).unwrap()
+fn day(n: u32) -> Timestamp {
+    format!("2026-01-{n:02}T00:00:00Z").parse().unwrap()
 }
 
 fn source(names: &[&str]) -> Strategy {
@@ -102,7 +102,7 @@ fn falls_back_to_the_first_non_empty_value() {
 fn empty_everywhere_gives_nothing() {
     let a = record("crm", "1", &[], Some(1));
     assert_eq!(choose(&[&a], "email", &[Strategy::MostRecent]), None);
-    assert_eq!(choose(&[], "email", &[]), None);
+    assert_eq!(choose::<NormalizedRecord>(&[], "email", &[]), None);
 }
 
 #[test]
@@ -146,5 +146,53 @@ fn most_frequent_ties_go_to_the_first_value() {
     let b = record("crm", "2", &[("city", "Madrid")], None);
     let chosen = choose(&[&a, &b], "city", &[Strategy::MostFrequent]).unwrap();
     assert_eq!(chosen.value, "Sevilla");
-    assert!(choose(&[], "city", &[Strategy::MostFrequent]).is_none());
+    assert!(choose::<NormalizedRecord>(&[], "city", &[Strategy::MostFrequent]).is_none());
+}
+
+#[test]
+fn derived_attributes_follow_the_member_of_their_parent() {
+    let billing = record(
+        "billing",
+        "1",
+        &[("address", "CALLE MAYOR 1"), ("address.street", "MAYOR")],
+        None,
+    );
+    let crm = record(
+        "crm",
+        "7",
+        &[
+            ("address", "C/ MAYOR, 1, 28001"),
+            ("address.street", "MAYOR"),
+            ("address.postcode", "28001"),
+        ],
+        None,
+    );
+    let members = [&billing, &crm];
+    let attributes: Vec<String> = ["address", "address.street", "address.postcode"]
+        .map(String::from)
+        .to_vec();
+    let parents: BTreeMap<String, String> = [
+        ("address.street".to_string(), "address".to_string()),
+        ("address.postcode".to_string(), "address".to_string()),
+    ]
+    .into();
+
+    // Without strategies of its own, a part comes from the record that gave
+    // its parent, even when another member has a value for it.
+    let strategies = BTreeMap::from([("address".to_string(), vec![source(&["billing"])])]);
+    let values = survive_with_parents(&members, &attributes, &parents, &strategies);
+    assert_eq!(
+        values["address.street"].record,
+        RecordKey::new("billing", "1")
+    );
+    assert_eq!(values["address.street"].strategy, source(&["billing"]));
+    assert!(!values.contains_key("address.postcode"));
+
+    // With strategies of its own, it is chosen like any attribute.
+    let strategies = BTreeMap::from([
+        ("address".to_string(), vec![source(&["billing"])]),
+        ("address.postcode".to_string(), vec![Strategy::MostFrequent]),
+    ]);
+    let values = survive_with_parents(&members, &attributes, &parents, &strategies);
+    assert_eq!(values["address.postcode"].value, "28001");
 }

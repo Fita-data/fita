@@ -1,0 +1,11 @@
+name: fita_example
+version: "0.1.0"
+config-version: 2
+profile: fita_example
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  fita_example:
+    +materialized: table

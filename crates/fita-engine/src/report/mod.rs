@@ -9,7 +9,7 @@ pub(crate) use review::{decision_summary, review_summary};
 use std::collections::BTreeMap;
 
 use fita_config::{MatchRule, RuleAction};
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 use fita_match::{BlockedLink, OversizedBlock};
 
 use crate::NotValid;
@@ -34,9 +34,9 @@ pub(crate) fn blocked_links(blocked: &[BlockedLink]) -> BTreeMap<String, u64> {
 
 /// For every rule with `valid(x)`, the values of `x` that are not valid, by
 /// warning code. `codes` holds the warning codes of each record by attribute.
-pub(crate) fn not_valid_by_rule(
+pub(crate) fn not_valid_by_rule<R: RecordView>(
     rules: &[MatchRule],
-    records: &[NormalizedRecord],
+    records: &[R],
     codes: &[BTreeMap<String, Vec<String>>],
 ) -> BTreeMap<String, NotValid> {
     let mut result: BTreeMap<String, NotValid> = BTreeMap::new();
@@ -61,7 +61,11 @@ pub(crate) fn not_valid_by_rule(
                             *counts.entry(code.clone()).or_default() += 1;
                         }
                     }
-                    _ => *counts.entry("not_checked".to_string()).or_default() += 1,
+                    _ => {
+                        *counts
+                            .entry(fita_core::WarningCode::NotChecked.code().to_string())
+                            .or_default() += 1
+                    }
                 }
             }
         }

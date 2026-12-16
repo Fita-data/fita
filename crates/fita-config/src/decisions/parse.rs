@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use chrono::{DateTime, Utc};
 use fita_core::{Decision, PairError, RecordKey, RecordPair, Verdict};
+use jiff::Timestamp;
 
 use crate::raw::RawDecision;
 
@@ -40,6 +40,7 @@ pub(crate) fn parse_decision(raw: &RawDecision) -> Result<Decision, Vec<String>>
         rule: raw.rule.clone(),
         decided_at,
         note: raw.note.clone(),
+        decided_by: raw.by.clone(),
     })
 }
 
@@ -61,8 +62,7 @@ fn verdict(text: &str) -> Result<Verdict, String> {
     }
 }
 
-fn at(text: &str) -> Result<DateTime<Utc>, String> {
-    DateTime::parse_from_rfc3339(text)
-        .map(|at| at.with_timezone(&Utc))
+fn at(text: &str) -> Result<Timestamp, String> {
+    text.parse::<Timestamp>()
         .map_err(|error| format!("at {text:?} is not a valid date and time: {error}"))
 }

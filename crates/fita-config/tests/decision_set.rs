@@ -15,6 +15,7 @@ fn decision(a: &str, b: &str, verdict: Verdict) -> Decision {
         rule: None,
         decided_at: None,
         note: None,
+        decided_by: None,
     }
 }
 

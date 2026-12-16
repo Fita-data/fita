@@ -3,7 +3,7 @@
 
 mod evaluate;
 
-use fita_core::NormalizedRecord;
+use fita_core::RecordView;
 
 use super::arguments::one_attribute;
 use super::{Definition, Function};
@@ -41,8 +41,8 @@ impl<'a> Function<'a> for Empty<'a> {
 
     fn evaluate(
         &self,
-        left: &NormalizedRecord,
-        right: &NormalizedRecord,
+        left: &dyn RecordView,
+        right: &dyn RecordView,
         case: &CaseSensitive,
     ) -> bool {
         evaluate::evaluate(self, left, right, case)

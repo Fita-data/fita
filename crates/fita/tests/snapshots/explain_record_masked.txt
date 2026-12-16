@@ -1,0 +1,9 @@
+Record crm/CRM-001, in golden record cus_00016
+  city        Bilbao
+  email       A***@q***.example -> a***@q***.example
+  legal_name  Limpiezas Quirelo, S. Coop. -> LIMPIEZAS QUIRELO S COOP
+  phone       +34 6** *** **5 -> +346*******5  [valid]
+  tax_id
+Links:
+  billing/1015 - crm/CRM-001  same_email (confidence 0.90)
+    equal(email): a***@q***.example = a***@q***.example ✓

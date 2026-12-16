@@ -17,12 +17,15 @@ impl Loader<'_> {
         message: &str,
     ) {
         let place = entry.place;
-        self.warnings.push(Issue::at(
-            path,
-            place.map(|place| place.line),
-            place.and_then(|place| place.column),
-            format!("{context}: {message}"),
-        ));
+        self.warnings.push(
+            Issue::at(
+                path,
+                place.map(|place| place.line),
+                place.and_then(|place| place.column),
+                format!("{context}: {message}"),
+            )
+            .with_code("config_warning"),
+        );
     }
 
     /// Reports a problem with one list entry, at its place in the file.
@@ -100,11 +103,14 @@ impl Loader<'_> {
             retyped.pieces.join(", ")
         );
         let place = entry.place;
-        self.warnings.push(Issue::at(
-            path,
-            place.map(|place| place.line),
-            place.and_then(|place| place.column),
-            message,
-        ));
+        self.warnings.push(
+            Issue::at(
+                path,
+                place.map(|place| place.line),
+                place.and_then(|place| place.column),
+                message,
+            )
+            .with_code("config_warning"),
+        );
     }
 }

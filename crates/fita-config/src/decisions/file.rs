@@ -4,7 +4,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use fita_core::{Decision, DecisionLog, StoreError};
+use fita_core::{Decision, DecisionLog, RecordPair, StoreError};
 
 use super::parse::{decisions_file, parse_decision};
 use super::render::render;
@@ -27,6 +27,42 @@ impl DecisionFiles {
         Self {
             root: project_dir.to_path_buf(),
         }
+    }
+
+    /// The decisions of `domain` as the file holds them now, none when
+    /// there is no file yet. Unlike loading the project, it does not check
+    /// them against each other.
+    pub fn read_set(&self, domain: &str) -> Result<crate::DecisionSet, StoreError> {
+        let path = self.root.join(decisions_file(domain));
+        Ok(crate::DecisionSet {
+            domain: domain.to_string(),
+            decisions: Self::read(&path)?,
+        })
+    }
+
+    /// The text of the decisions file of `domain`, empty when there is
+    /// none, to notice when another program changes it.
+    pub fn text(&self, domain: &str) -> Result<String, StoreError> {
+        let path = self.root.join(decisions_file(domain));
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(text),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(String::new()),
+            Err(source) => Err(StoreError::Io { path, source }),
+        }
+    }
+
+    /// Takes the decision about `pair` out of the decisions of `domain`, to
+    /// undo it. Returns whether there was one.
+    pub fn remove(&mut self, domain: &str, pair: &RecordPair) -> Result<bool, StoreError> {
+        let path = self.root.join(decisions_file(domain));
+        let mut decisions = Self::read(&path)?;
+        let before = decisions.len();
+        decisions.retain(|decision| &decision.pair != pair);
+        if decisions.len() == before {
+            return Ok(false);
+        }
+        Self::write(&path, &render(domain, &decisions))?;
+        Ok(true)
     }
 
     /// The decisions already in `path`, none when it does not exist yet.

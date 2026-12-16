@@ -1,0 +1,21 @@
+[package]
+name = "fita-report"
+description = "The HTML report of fita diagnose"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+documentation = "https://docs.rs/fita-report"
+readme = "README.md"
+keywords = ["mdm", "entity-resolution", "data-quality", "report"]
+categories = ["template-engine"]
+include = ["src/**", "templates/**", "assets/**", "README.md"]
+
+[dependencies]
+askama.workspace = true
+fita-core.workspace = true
+jiff.workspace = true
+thiserror.workspace = true

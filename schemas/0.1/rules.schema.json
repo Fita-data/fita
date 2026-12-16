@@ -1,0 +1,127 @@
+{
+  "$defs": {
+    "Entry": {
+      "anyOf": [
+        {
+          "description": "A condition or strategy, such as `equal(tax_id)` or `most_recent`.",
+          "type": "string"
+        },
+        {
+          "description": "A piece of a call, such as `08001` in `in_list(cp, 08001, 08002)`.",
+          "format": "double",
+          "type": "number"
+        },
+        {
+          "description": "A piece of a call read as a boolean.",
+          "type": "boolean"
+        },
+        {
+          "description": "Not supported in 0.1.",
+          "properties": {
+            "any": {
+              "description": "Conditions of which one must hold.",
+              "items": true,
+              "type": "array"
+            }
+          },
+          "required": [
+            "any"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "A condition of a rule or a survivorship strategy."
+    },
+    "Rule": {
+      "additionalProperties": false,
+      "description": "One matching rule.",
+      "properties": {
+        "action": {
+          "description": "`merge` (the default), `review` or `never_merge`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "confidence": {
+          "description": "Confidence of a link made by the rule, from 0 to 1.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Name of the rule, shown in every link it makes.",
+          "type": "string"
+        },
+        "on_conflict": {
+          "description": "What a `never_merge` rule does when a merge rule disagrees with it:\n`review` or `keep_apart`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "when": {
+          "description": "Conditions that must all hold, such as `[equal(tax_id), valid(tax_id)]`.",
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "when"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/rules.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The matching rules and survivorship of a domain: `rules/<domain>.yaml`.",
+  "properties": {
+    "blocking": {
+      "description": "Not used in fita 0.1: accepted with a warning."
+    },
+    "domain": {
+      "description": "Domain the rules are for.",
+      "type": "string"
+    },
+    "model": {
+      "description": "Not used in fita 0.1: accepted with a warning."
+    },
+    "rules": {
+      "description": "Rules in order: the first rule that matches a pair decides.",
+      "items": {
+        "$ref": "#/$defs/Rule"
+      },
+      "type": "array"
+    },
+    "survivorship": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/Entry"
+        },
+        "type": "array"
+      },
+      "description": "Attribute -> strategies to choose its value, tried in order, such as\n`[source(billing, crm), most_recent]`. Strategies are\n`source(a, b, ...)`, `most_recent`, `most_frequent`, `valid`,\n`longest` and `first_non_empty`, also the last resort.",
+      "type": "object"
+    },
+    "version": {
+      "description": "Version of the rules, for your own tracking.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "domain"
+  ],
+  "title": "Fita rules (rules/*.yaml)",
+  "type": "object"
+}

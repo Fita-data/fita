@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: fita
+    description: The tables `fita export --format dbt --out fita_export` writes, read in place.
+    meta:
+      # dbt-duckdb reads each table from its Parquet file.
+      external_location: "fita_export/{name}.parquet"
+    tables:
+      - name: customers_master
+        description: One row per golden record, one column per attribute and derived part.
+      - name: customers_crossref
+        description: Which golden record each source record belongs to, with the run it joined in.
+      - name: master_redirect
+        description: Golden record ids that were retired, and the id that replaced each one.

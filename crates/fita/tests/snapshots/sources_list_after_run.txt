@@ -1,0 +1,3 @@
+NAME     DOMAIN     TYPE  ORIGIN            ROWS  WARNINGS
+billing  customers  csv   data/billing.csv  30    0
+crm      customers  csv   data/crm.csv      25    0

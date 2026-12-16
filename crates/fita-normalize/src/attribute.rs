@@ -73,6 +73,18 @@ impl PackSet {
         self.normalize_as(spec.attribute_type, kinds, raw)
     }
 
+    /// The derived parts of one raw value of `attribute_type`, such as
+    /// `("core", "FERRETERIA LUNAVERDE")`, in the order of
+    /// [`AttributeType::derived_parts`]. Empty parts are left out.
+    pub fn derived_values(
+        &self,
+        attribute_type: AttributeType,
+        raw: &str,
+    ) -> Vec<(&'static str, String)> {
+        let normalized = self.normalize(attribute_type, raw);
+        crate::derived::derive(self, attribute_type, raw, &normalized)
+    }
+
     /// Normalizes every value of a record. Attributes missing from
     /// `attributes` are [`AttributeType::Text`] and empty values are left out.
     pub fn normalize_record(
@@ -88,6 +100,10 @@ impl PackSet {
         for (attribute, raw) in &record.values {
             let spec = attributes.get(attribute).unwrap_or(&text);
             let normalized = self.normalize_attribute(spec, raw);
+            for (part, value) in crate::derived::derive(self, spec.attribute_type, raw, &normalized)
+            {
+                values.insert(crate::derived_name(attribute, part), value);
+            }
             if normalized.is_valid() {
                 valid.insert(attribute.clone());
             }

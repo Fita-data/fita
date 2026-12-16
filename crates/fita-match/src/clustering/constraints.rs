@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use fita_config::{MatchRule, OnConflict};
-use fita_core::{NormalizedRecord, RecordPair};
+use fita_core::{RecordPair, RecordView};
 
 use super::groups::Groups;
 
@@ -27,7 +27,7 @@ pub(crate) trait CannotLink {
     fn blocker(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> Option<Blocker>;
@@ -37,7 +37,7 @@ pub(crate) trait CannotLink {
     fn settles(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> bool;
@@ -56,7 +56,7 @@ impl<'a> NeverMergeRules<'a> {
     fn holds(
         rule: &MatchRule,
         groups: &Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> bool {
@@ -64,7 +64,7 @@ impl<'a> NeverMergeRules<'a> {
             groups
                 .members(right)
                 .iter()
-                .any(|&b| rule.matches(&records[a], &records[b]))
+                .any(|&b| rule.matches(records[a], records[b]))
         })
     }
 }
@@ -75,7 +75,7 @@ impl CannotLink for NeverMergeRules<'_> {
     fn blocker(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> Option<Blocker> {
@@ -90,7 +90,7 @@ impl CannotLink for NeverMergeRules<'_> {
     fn settles(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> bool {
@@ -120,7 +120,7 @@ impl Rejections {
     fn between(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> Option<RecordPair> {
@@ -138,8 +138,8 @@ impl Rejections {
                 if groups.root(partner) == large {
                     // Two different positions: always a valid pair.
                     return RecordPair::new(
-                        records[record].key.clone(),
-                        records[partner].key.clone(),
+                        records[record].key().clone(),
+                        records[partner].key().clone(),
                     )
                     .ok();
                 }
@@ -153,7 +153,7 @@ impl CannotLink for Rejections {
     fn blocker(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> Option<Blocker> {
@@ -165,7 +165,7 @@ impl CannotLink for Rejections {
     fn settles(
         &self,
         groups: &mut Groups,
-        records: &[NormalizedRecord],
+        records: &[&dyn RecordView],
         left: usize,
         right: usize,
     ) -> bool {

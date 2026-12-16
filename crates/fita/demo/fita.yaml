@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Fita-data/fita/v0.1.0/schemas/0.1/fita.schema.json
+# Demo project with synthetic data. Every company, tax id, email and phone
+# here is made up. Tax ids use province code 00, which is never assigned.
+name: demo
+packs: [es@0.1]
